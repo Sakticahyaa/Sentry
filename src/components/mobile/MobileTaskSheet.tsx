@@ -55,7 +55,7 @@ export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
         <div className="m-chips">
           <button className={`m-chip ${date === today ? 'on' : ''}`} onClick={() => setDate(today)}>Today</button>
           <button className={`m-chip ${date === tomorrow ? 'on' : ''}`} onClick={() => setDate(tomorrow)}>Tomorrow</button>
-          <button className={`m-chip ${date === null ? 'on' : ''}`} onClick={() => setDate(null)}>Someday</button>
+          <button className={`m-chip ${date === null ? 'on' : ''}`} onClick={() => setDate(null)}>No date</button>
           <label className={`m-chip ${date && date !== today && date !== tomorrow ? 'on' : ''}`}>
             {date && date !== today && date !== tomorrow ? format(new Date(date + 'T00:00:00'), 'd MMM') : 'Pick date'}
             <input

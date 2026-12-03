@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { addDays, format, isToday, isSameDay } from 'date-fns'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { addDays, format, isToday, isSameDay, startOfDay, differenceInCalendarDays } from 'date-fns'
 import { Plus, Menu, X, Check, ChevronLeft, ChevronRight, User, LogOut } from 'lucide-react'
 import {
   DndContext, closestCenter, MouseSensor, TouchSensor, useSensor, useSensors,
@@ -133,27 +133,36 @@ function TaskList({ tasks, adding, setAdding, newTask, showBranch, swipeLabel, o
 // ─── Day strip ──────────────────────────────────────────────────────────────
 
 function DayStrip({ selected, onSelect }: { selected: Date; onSelect: (d: Date) => void }) {
-  const startX = useRef<number | null>(null)
-  const days = Array.from({ length: 5 }, (_, i) => addDays(selected, i - 1))
+  const ref = useRef<HTMLDivElement>(null)
+  const first = useRef(true)
+  const anchor = useMemo(() => startOfDay(new Date()), [])
+  // Range grows to include whatever day is selected
+  const from = Math.min(-60, differenceInCalendarDays(selected, anchor) - 30)
+  const to = Math.max(180, differenceInCalendarDays(selected, anchor) + 60)
+  const days = Array.from({ length: to - from + 1 }, (_, i) => addDays(anchor, from + i))
+
+  // Keep the selected day in the 2nd slot, like TeuxDeux
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const w = el.clientWidth / 5
+    const idx = differenceInCalendarDays(selected, anchor) - from
+    el.scrollTo({ left: Math.max(0, (idx - 1) * w), behavior: first.current ? 'auto' : 'smooth' })
+    first.current = false
+  }, [selected])
+
   return (
-    <div
-      className="m-daystrip"
-      onTouchStart={e => { startX.current = e.touches[0].clientX }}
-      onTouchEnd={e => {
-        if (startX.current === null) return
-        const dx = e.changedTouches[0].clientX - startX.current
-        startX.current = null
-        if (Math.abs(dx) > 40) onSelect(addDays(selected, dx < 0 ? 1 : -1))
-      }}
-    >
+    <div className="m-daystrip" ref={ref}>
       {days.map(d => (
         <button
           key={ymd(d)}
           className={`m-day ${isSameDay(d, selected) ? 'on' : ''} ${isToday(d) ? 'today' : ''}`}
           onClick={() => onSelect(d)}
         >
-          <span className="m-day-date">{format(d, 'd/M')}</span>
-          <span className="m-day-name">{format(d, 'EEE').toUpperCase()}</span>
+          <span className="m-day-circle">
+            <span className="m-day-date">{format(d, 'd/M')}</span>
+            <span className="m-day-name">{format(d, 'EEE').toUpperCase()}</span>
+          </span>
         </button>
       ))}
     </div>
@@ -350,7 +359,7 @@ export function MobileHall(props: Props) {
       <nav className="m-nav">
         <button className={`m-display ${tab === 'today' ? 'on' : ''}`} onClick={() => go('today')}>TODAY</button>
         <button className={tab === 'menu' ? 'on' : ''} onClick={() => go('menu')} aria-label="Menu"><Menu size={30} /></button>
-        <button className={`m-display ${tab === 'someday' ? 'on' : ''}`} onClick={() => go('someday')}>SOMEDAY</button>
+        <button className={`m-display ${tab === 'someday' ? 'on' : ''}`} onClick={() => go('someday')}>BRANCH</button>
       </nav>
 
       {openTask && (
