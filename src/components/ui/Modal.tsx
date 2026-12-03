@@ -22,25 +22,16 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+      <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.35)' }} onClick={onClose} />
       <div
-        className="absolute inset-0"
-        style={{ background: 'rgba(35,42,46,0.2)' }}
-        onClick={onClose}
-      />
-      <div
-        className={`relative w-full ${widths[size]} rounded-t-xl sm:rounded-lg shadow-xl`}
-        style={{ background: '#ffffff', border: '1px solid #cbd3d6' }}
+        className={`relative w-full ${widths[size]} rounded-t-2xl sm:rounded-2xl overflow-hidden`}
+        style={{ background: '#ffffff', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}
       >
-        <div
-          className="flex items-center justify-between px-5 py-4"
-          style={{ borderBottom: '1px solid #cbd3d6' }}
-        >
-          <h2 className="text-sm font-semibold" style={{ color: '#232a2e' }}>{title}</h2>
-          <button onClick={onClose} className="btn-ghost p-1">
-            <X size={15} />
-          </button>
+        <div className="panel-head">
+          <h2 className="display" style={{ fontSize: 24 }}>{title}</h2>
+          <button onClick={onClose} className="btn-ghost p-1.5" aria-label="Close"><X size={20} /></button>
         </div>
-        <div className="px-5 py-4 overflow-y-auto" style={{ maxHeight: '80dvh' }}>{children}</div>
+        <div className="px-5 py-5 overflow-y-auto" style={{ maxHeight: '80dvh' }}>{children}</div>
       </div>
     </div>
   )

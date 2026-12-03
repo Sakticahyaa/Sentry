@@ -1,11 +1,8 @@
-import { useState } from 'react'
-import {
-  format, startOfMonth, endOfMonth, startOfWeek, addDays,
-  isSameMonth, isToday, parseISO
-} from 'date-fns'
+import { useContext, useState } from 'react'
+import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, isSameMonth, isToday } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Task } from '../types/task'
-import { BRANCH_COLORS } from '../constants/branches'
+import { BranchesContext } from '../hooks/useBranches'
 
 interface CalendarViewProps {
   tasks: Task[]
@@ -14,119 +11,72 @@ interface CalendarViewProps {
 
 export function CalendarView({ tasks, onDayClick }: CalendarViewProps) {
   const [month, setMonth] = useState(new Date())
+  const { getColor } = useContext(BranchesContext)
 
   const start = startOfWeek(startOfMonth(month), { weekStartsOn: 1 })
-  const end = endOfMonth(month)
+  const end = endOfWeek(endOfMonth(month), { weekStartsOn: 1 })
   const days: Date[] = []
-  let cur = start
-  while (cur <= end || days.length % 7 !== 0 || days.length < 35) {
-    days.push(cur)
-    cur = addDays(cur, 1)
-    if (cur > end && days.length % 7 === 0) break
-  }
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d)
 
-  const tasksByDay = new Map<string, Task[]>()
-  for (const task of tasks) {
-    if (!task.assigned_date) continue
-    const existing = tasksByDay.get(task.assigned_date) ?? []
-    tasksByDay.set(task.assigned_date, [...existing, task])
+  const byDay = new Map<string, Task[]>()
+  for (const t of tasks) {
+    if (!t.assigned_date) continue
+    byDay.set(t.assigned_date, [...(byDay.get(t.assigned_date) ?? []), t])
   }
-
-  const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
   return (
-    <div className="flex-1 p-6 overflow-auto">
-      {/* Month nav */}
-      <div className="flex items-center gap-4 mb-6">
-        <button
-          onClick={() => setMonth(d => new Date(d.getFullYear(), d.getMonth() - 1))}
-          className="btn-ghost p-1"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <span className="text-base font-semibold" style={{ color: '#232a2e', minWidth: 140, textAlign: 'center' }}>
-          {format(month, 'MMMM yyyy')}
+    <div className="flex-1 overflow-auto bg-white">
+      <div className="flex items-center gap-2 px-6 pt-6 pb-4">
+        <span className="display" style={{ fontSize: 40 }}>
+          {format(month, 'MMMM')} <span style={{ color: 'var(--muted)' }}>{format(month, 'yyyy')}</span>
         </span>
-        <button
-          onClick={() => setMonth(d => new Date(d.getFullYear(), d.getMonth() + 1))}
-          className="btn-ghost p-1"
-        >
-          <ChevronRight size={16} />
-        </button>
-        <button
-          onClick={() => setMonth(new Date())}
-          className="btn-ghost text-xs"
-        >
-          Today
-        </button>
+        <div className="flex-1" />
+        <button onClick={() => setMonth(m => addMonths(m, -1))} className="btn-ghost p-2"><ChevronLeft size={18} /></button>
+        <button onClick={() => setMonth(new Date())} className="btn-ghost display" style={{ fontSize: 18 }}>TODAY</button>
+        <button onClick={() => setMonth(m => addMonths(m, 1))} className="btn-ghost p-2"><ChevronRight size={18} /></button>
       </div>
 
-      {/* Grid */}
-      <div className="grid grid-cols-7 gap-px" style={{ border: '1px solid #cbd3d6', borderRadius: 8, overflow: 'hidden' }}>
-        {/* Week headers */}
-        {weekDays.map(d => (
-          <div
-            key={d}
-            className="text-xs font-semibold uppercase tracking-wider text-center py-2"
-            style={{ background: '#f4f6f7', color: '#8a9499' }}
-          >
-            {d}
-          </div>
+      <div className="grid grid-cols-7" style={{ borderTop: '1px solid var(--border)' }}>
+        {['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map(d => (
+          <div key={d} className="section-label px-3 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>{d}</div>
         ))}
 
-        {/* Day cells */}
-        {days.map((day, i) => {
+        {days.map(day => {
           const key = format(day, 'yyyy-MM-dd')
-          const dayTasks = tasksByDay.get(key) ?? []
-          const inMonth = isSameMonth(day, month)
+          const list = byDay.get(key) ?? []
           const today = isToday(day)
-
           return (
             <div
-              key={i}
+              key={key}
               onClick={() => onDayClick(key)}
-              className="cursor-pointer transition-colors"
+              className="cursor-pointer transition-colors hover:bg-[#fafafa]"
               style={{
-                minHeight: 80,
-                background: today ? '#f4f6f7' : '#ffffff',
-                padding: '6px 8px',
-                opacity: inMonth ? 1 : 0.35,
+                minHeight: 110, padding: '8px 10px',
+                borderBottom: '1px solid var(--border)', borderRight: '1px solid var(--border)',
+                opacity: isSameMonth(day, month) ? 1 : 0.35,
               }}
-              onMouseEnter={e => (e.currentTarget.style.background = '#f4f6f7')}
-              onMouseLeave={e => (e.currentTarget.style.background = today ? '#f4f6f7' : '#ffffff')}
             >
-              <div
-                className="text-sm font-semibold mb-1"
-                style={{ color: today ? '#232a2e' : '#8a9499' }}
-              >
-                {format(day, 'd')}
+              <div className="mb-1.5">
+                <span
+                  className="display inline-flex items-center justify-center"
+                  style={{
+                    fontSize: 20, minWidth: 30, height: 30, borderRadius: 9999,
+                    background: today ? '#111' : 'transparent',
+                    color: today ? 'var(--gold)' : 'var(--dark)',
+                  }}
+                >
+                  {format(day, 'd')}
+                </span>
               </div>
-              <div className="flex flex-col gap-0.5">
-                {dayTasks.slice(0, 3).map(task => (
-                  <div
-                    key={task.id}
-                    className="flex items-center gap-1 text-xs truncate"
-                    style={{ color: task.status === 'Done' ? '#cbd3d6' : '#232a2e' }}
-                  >
-                    <span
-                      style={{
-                        width: 3,
-                        height: 10,
-                        borderRadius: 3,
-                        backgroundColor: task.branch ? BRANCH_COLORS[task.branch] : '#cbd3d6',
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span className="truncate" style={{ textDecoration: task.status === 'Done' ? 'line-through' : 'none' }}>
-                      {task.title}
-                    </span>
+              <div className="flex flex-col gap-1">
+                {list.slice(0, 3).map(t => (
+                  <div key={t.id} className="flex items-center gap-1.5 text-xs truncate"
+                    style={{ color: t.status === 'Done' ? 'var(--muted)' : 'var(--dark)' }}>
+                    <span style={{ width: 6, height: 6, borderRadius: 9999, background: getColor(t.branch), flexShrink: 0 }} />
+                    <span className="truncate" style={{ textDecoration: t.status === 'Done' ? 'line-through' : 'none' }}>{t.title}</span>
                   </div>
                 ))}
-                {dayTasks.length > 3 && (
-                  <div className="text-xs" style={{ color: '#cbd3d6' }}>
-                    +{dayTasks.length - 3} more
-                  </div>
-                )}
+                {list.length > 3 && <div className="text-xs font-bold" style={{ color: 'var(--gold)' }}>+{list.length - 3} more</div>}
               </div>
             </div>
           )

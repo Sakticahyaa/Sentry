@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { Task, TaskInsert, Branch } from '../types/task'
+import { addDays, format } from 'date-fns'
+import type { Task, TaskInsert } from '../types/task'
 import { useBranchList } from '../hooks/useBranches'
 
 interface TaskFormProps {
@@ -9,6 +10,8 @@ interface TaskFormProps {
   submitLabel?: string
   onDelete?: () => void
 }
+
+const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
 
 export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', onDelete }: TaskFormProps) {
   const branches = useBranchList()
@@ -32,13 +35,19 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
     finally { setSubmitting(false) }
   }
 
+  const today = ymd(new Date())
+  const tomorrow = ymd(addDays(new Date(), 1))
+  const d = form.assigned_date ?? null
+  const custom = d && d !== today && d !== tomorrow
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <label className="label">Task *</label>
+        <label className="label">To-do</label>
         <input
           className="input"
-          placeholder="Task name..."
+          style={{ fontSize: 16 }}
+          placeholder="What needs doing?"
           value={form.title ?? ''}
           onChange={e => set('title', e.target.value)}
           required
@@ -46,17 +55,39 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label">Branch</label>
-          <select className="input" value={form.branch ?? ''} onChange={e => set('branch', (e.target.value as Branch) || null)}>
-            <option value="">— None —</option>
-            {branches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
-          </select>
+      <div>
+        <label className="label">When</label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`chip ${d === today ? 'on' : ''}`} onClick={() => set('assigned_date', today)}>Today</button>
+          <button type="button" className={`chip ${d === tomorrow ? 'on' : ''}`} onClick={() => set('assigned_date', tomorrow)}>Tomorrow</button>
+          <button type="button" className={`chip ${d === null ? 'on' : ''}`} onClick={() => set('assigned_date', null)}>No date</button>
+          <label className={`chip relative overflow-hidden ${custom ? 'on' : ''}`}>
+            {custom ? format(new Date(d + 'T00:00:00'), 'd MMM yyyy') : 'Pick date'}
+            <input
+              type="date"
+              value={d ?? ''}
+              onChange={e => set('assigned_date', e.target.value || null)}
+              className="absolute inset-0 opacity-0 cursor-pointer"
+            />
+          </label>
         </div>
-        <div>
-          <label className="label">Assigned Date</label>
-          <input type="date" className="input" value={form.assigned_date ?? ''} onChange={e => set('assigned_date', e.target.value || null)} />
+      </div>
+
+      <div>
+        <label className="label">Branch</label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`chip ${form.branch === null ? 'on' : ''}`} onClick={() => set('branch', null)}>None</button>
+          {branches.map(b => (
+            <button
+              key={b.id}
+              type="button"
+              className={`chip ${form.branch === b.name ? 'on' : ''}`}
+              onClick={() => set('branch', b.name)}
+            >
+              <span style={{ width: 8, height: 8, borderRadius: 9999, background: b.color }} />
+              {b.name}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -65,21 +96,19 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
         <textarea
           className="input resize-none"
           rows={3}
-          placeholder="Additional notes..."
+          placeholder="Add notes…"
           value={form.notes ?? ''}
           onChange={e => set('notes', e.target.value || null)}
         />
       </div>
 
-      <div className="flex items-center gap-2 pt-2 border-t" style={{ borderColor: 'var(--t-border)' }}>
+      <div className="flex items-center gap-2 pt-2">
         {onDelete && (
-          <button type="button" className="btn text-white mr-auto" style={{ background: '#dc2626', fontSize: 12 }} onClick={onDelete}>
-            Delete
-          </button>
+          <button type="button" className="btn-danger mr-auto" onClick={onDelete}>Delete</button>
         )}
-        <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="btn-primary" disabled={submitting}>
-          {submitting ? 'Saving...' : submitLabel}
+        <button type="button" className="btn-ghost ml-auto" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn-primary px-5" disabled={submitting}>
+          {submitting ? 'Saving…' : submitLabel}
         </button>
       </div>
     </form>

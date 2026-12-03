@@ -13,18 +13,22 @@ interface Props {
   /** Swipe right action (e.g. move to tomorrow). Omit to disable swipe. */
   onSwipeRight?: (task: Task) => void
   swipeLabel?: string
+  /** Extra muted text after the branch, e.g. a date */
+  meta?: string
+  /** Disable long-press reorder */
+  noDrag?: boolean
 }
 
 const SWIPE_MAX = 96
 const SWIPE_TRIGGER = 72
 
-export function MobileTaskRow({ task, showBranch = true, onToggleDone, onOpen, onSwipeRight, swipeLabel }: Props) {
+export function MobileTaskRow({ task, showBranch = true, onToggleDone, onOpen, onSwipeRight, swipeLabel, meta, noDrag }: Props) {
   const isDone = task.status === 'Done'
   const color = useBranchColor(task.branch ?? null)
   const [dx, setDx] = useState(0)
   const start = useRef<{ x: number; y: number; locked: 'h' | 'v' | null } | null>(null)
 
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id })
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, disabled: noDrag })
 
   const onTouchStart = (e: React.TouchEvent) => {
     listeners?.onTouchStart?.(e as never)
@@ -83,10 +87,11 @@ export function MobileTaskRow({ task, showBranch = true, onToggleDone, onOpen, o
         </button>
         <div className="m-row-text" onClick={() => onOpen(task)}>
           <span className={`m-row-title ${isDone ? 'done' : ''}`}>{task.title}</span>
-          {showBranch && task.branch && (
+          {((showBranch && task.branch) || meta) && (
             <span className="m-row-branch">
-              <span className="m-dot" style={{ background: color }} />
-              {task.branch}
+              {showBranch && task.branch && <><span className="m-dot" style={{ background: color }} />{task.branch}</>}
+              {showBranch && task.branch && meta && <span>·</span>}
+              {meta && <span className="m-row-meta">{meta}</span>}
             </span>
           )}
         </div>

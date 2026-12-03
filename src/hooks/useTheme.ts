@@ -11,11 +11,8 @@ export function useTheme() {
 
   useEffect(() => {
     const root = document.documentElement
-    if (theme === 'dark') {
-      root.classList.add('dark')
-    } else {
-      root.classList.remove('dark')
-    }
+    // The redesigned UI is light-only (TeuxDeux style); keep the stored preference but never apply dark.
+    root.classList.remove('dark')
     localStorage.setItem('sentry-theme', theme)
   }, [theme])
 

@@ -9,13 +9,15 @@ import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-ki
 import type { Task, TaskInsert, BranchRecord } from '../../types/task'
 import { MobileTaskRow } from './MobileTaskRow'
 import { MobileTaskSheet } from './MobileTaskSheet'
+import { MobileControl } from './MobileControl'
 
-type Tab = 'today' | 'someday' | 'menu'
+type Tab = 'today' | 'someday' | 'menu' | 'control'
 const NO_BRANCH = '__none__'
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 
 interface Props {
+  initialTab?: Tab
   email: string
   tasks: Task[]
   branches: BranchRecord[]
@@ -184,7 +186,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: () => void }) {
 export function MobileHall(props: Props) {
   const { email, tasks, branches, onToggleDone, onEdit, onDelete, onAdd, onReorder, onManageBranches, onOpenControl, onSignOut } = props
 
-  const [tab, setTab] = useState<Tab>('today')
+  const [tab, setTab] = useState<Tab>(props.initialTab ?? 'today')
   const [prevTab, setPrevTab] = useState<Tab>('today')
   const [day, setDay] = useState<Date>(() => new Date())
   const [list, setList] = useState<string | null>(null)       // branch name / NO_BRANCH
@@ -293,6 +295,16 @@ export function MobileHall(props: Props) {
         />
       </div>
     )
+  } else if (tab === 'control') {
+    body = (
+      <MobileControl
+        tasks={tasks}
+        branches={branches}
+        onToggleDone={toggle}
+        onOpen={setOpenTask}
+        onEdit={onEdit}
+      />
+    )
   } else {
     const close = () => setTab(prevTab)
     body = (
@@ -335,8 +347,11 @@ export function MobileHall(props: Props) {
 
         <div className="m-section-label">VIEWS</div>
         <div className="m-group">
+          <button className="m-item" onClick={() => setTab('control')}>
+            <span className="m-item-grow">Control board</span><ChevronRight size={20} />
+          </button>
           <button className="m-item" onClick={onOpenControl}>
-            <span className="m-item-grow">Open Control board</span><ChevronRight size={20} />
+            <span className="m-item-grow">Desktop Control view</span><ChevronRight size={20} />
           </button>
         </div>
 

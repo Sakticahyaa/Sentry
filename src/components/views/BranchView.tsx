@@ -1,7 +1,7 @@
-import { useMemo } from 'react'
+import { format } from 'date-fns'
 import type { Task, Branch } from '../../types/task'
-import { TaskCard } from '../TaskCard'
-import { useBranchList, useBranchColor } from '../../hooks/useBranches'
+import { TaskRow } from '../TaskRow'
+import { useBranchList } from '../../hooks/useBranches'
 
 interface BranchViewProps {
   tasks: Task[]
@@ -10,88 +10,54 @@ interface BranchViewProps {
   onDelete: (id: string) => Promise<void>
 }
 
-function BranchStrip({ name }: { name: string }) {
-  const color = useBranchColor(name)
-  return <span style={{ width: 3, height: 16, borderRadius: 2, backgroundColor: color, flexShrink: 0, display: 'inline-block' }} />
-}
-
-interface BranchSectionProps {
-  branch: Branch
-  tasks: Task[]
-  showEmpty: boolean
-  onEdit: (id: string, updates: Partial<Task>) => Promise<void>
-  onDelete: (id: string) => Promise<void>
-}
-
-function BranchSection({ branch, tasks: branchTasks, showEmpty, onEdit, onDelete }: BranchSectionProps) {
-  const done = branchTasks.filter(t => t.status === 'Done').length
-  const pct = branchTasks.length > 0 ? Math.round((done / branchTasks.length) * 100) : 0
-  const color = useBranchColor(branch)
-
-  if (branchTasks.length === 0 && !showEmpty) return null
-
-  return (
-    <div>
-      <div className="flex items-center gap-3 mb-3">
-        <BranchStrip name={branch} />
-        <h2 className="font-semibold" style={{ color: 'var(--t-text)' }}>{branch}</h2>
-        <span className="text-xs" style={{ color: 'var(--t-text4)' }}>{branchTasks.length} tasks</span>
-        <div className="ml-auto flex items-center gap-2">
-          <div className="w-24 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--t-hover)' }}>
-            <div
-              className="h-full rounded-full transition-all"
-              style={{ width: `${pct}%`, backgroundColor: color }}
-            />
-          </div>
-          <span className="text-xs" style={{ color: 'var(--t-text3)' }}>{pct}%</span>
-        </div>
-      </div>
-
-      {branchTasks.length > 0 ? (
-        <div className="space-y-2">
-          {branchTasks.map(task => (
-            <TaskCard key={task.id} task={task} onEdit={onEdit} onDelete={onDelete} isDraggable={false} />
-          ))}
-        </div>
-      ) : (
-        <p
-          className="text-sm py-4 text-center rounded-xl border border-dashed"
-          style={{ borderColor: 'var(--t-border)', color: 'var(--t-text4)' }}
-        >
-          No tasks in this branch
-        </p>
-      )}
-    </div>
-  )
-}
-
 export function BranchView({ tasks, activeBranch, onEdit, onDelete }: BranchViewProps) {
-  const allBranches = useBranchList()
-  const branches = activeBranch ? [activeBranch] : allBranches.map(b => b.name)
+  const all = useBranchList()
+  const list = activeBranch ? all.filter(b => b.name === activeBranch) : all
+  const today = format(new Date(), 'yyyy-MM-dd')
 
-  const groupedByBranch = useMemo(() => {
-    const map = new Map<Branch, Task[]>()
-    for (const b of branches) {
-      map.set(b, tasks
-        .filter(t => t.branch === b)
-        .sort((a, b) => a.order - b.order)
-      )
-    }
-    return map
-  }, [tasks, branches])
+  const meta = (t: Task) => !t.assigned_date ? 'No date' : t.assigned_date === today ? 'Today' : format(new Date(t.assigned_date + 'T00:00:00'), 'EEE d MMM')
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 max-w-3xl mx-auto w-full" style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      {branches.map(branch => (
-        <BranchSection
-          key={branch}
-          branch={branch}
-          tasks={groupedByBranch.get(branch) ?? []}
-          showEmpty={!!activeBranch}
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
-      ))}
+    <div className="flex-1 overflow-y-auto bg-white">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-16 space-y-10">
+        {list.map(b => {
+          const items = tasks.filter(t => t.branch === b.name)
+          const done = items.filter(t => t.status === 'Done').length
+          const pct = items.length ? Math.round((done / items.length) * 100) : 0
+          const sorted = [...items].sort((x, y) => {
+            const d = (x.status === 'Done' ? 1 : 0) - (y.status === 'Done' ? 1 : 0)
+            return d !== 0 ? d : (x.assigned_date ?? '9999').localeCompare(y.assigned_date ?? '9999') || x.order - y.order
+          })
+          if (!activeBranch && items.length === 0) return null
+          return (
+            <section key={b.id}>
+              <div className="flex items-center gap-3 mb-2">
+                <span style={{ width: 14, height: 14, borderRadius: 9999, background: b.color }} />
+                <h2 className="display flex-1" style={{ fontSize: activeBranch ? 44 : 32 }}>{b.name}</h2>
+                <span className="text-sm font-black" style={{ color: 'var(--muted)' }}>{done}/{items.length}</span>
+              </div>
+              <div className="h-1 rounded-full mb-4 overflow-hidden" style={{ background: 'var(--hover)' }}>
+                <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: 'var(--gold)' }} />
+              </div>
+              <div style={{ borderTop: '1px solid var(--border)' }}>
+                {sorted.map(t => (
+                  <TaskRow
+                    key={t.id}
+                    task={t}
+                    showBranch={false}
+                    draggable={false}
+                    meta={meta(t)}
+                    onToggleDone={x => onEdit(x.id, { status: x.status === 'Done' ? 'Not Yet' : 'Done' })}
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                  />
+                ))}
+                {items.length === 0 && <p className="text-sm py-8 text-center" style={{ color: 'var(--muted)' }}>No to-dos in this branch.</p>}
+              </div>
+            </section>
+          )
+        })}
+      </div>
     </div>
   )
 }

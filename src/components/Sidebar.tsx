@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { LayoutDashboard, Kanban, Tag, LogOut, Columns, Settings, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { LogOut, Settings, PanelLeftClose, PanelLeftOpen, X, Plus, Columns } from 'lucide-react'
 import type { Branch, ViewType } from '../types/task'
-import { useBranchList, useBranchColor } from '../hooks/useBranches'
+import { useBranchList } from '../hooks/useBranches'
 
 interface SidebarProps {
   view: ViewType
@@ -12,21 +12,17 @@ interface SidebarProps {
   onManageBranches: () => void
   onSwitchToTeux: () => void
   onSignOut: () => void
-  // mobile
   mobileOpen?: boolean
   onMobileClose?: () => void
 }
 
-const LEGACY_VIEWS: { id: ViewType; label: string; icon: React.ReactNode }[] = [
-  { id: 'daily',  label: 'Daily',  icon: <LayoutDashboard size={14} /> },
-  { id: 'board',  label: 'Board',  icon: <Kanban size={14} /> },
-  { id: 'branch', label: 'Branch', icon: <Tag size={14} /> },
+const VIEWS: { id: ViewType; label: string; short: string }[] = [
+  { id: 'daily',  label: 'DAILY',  short: 'D' },
+  { id: 'board',  label: 'BOARD',  short: 'B' },
+  { id: 'branch', label: 'BRANCH', short: 'R' },
 ]
 
-function BranchDot({ name }: { name: string | null }) {
-  const color = useBranchColor(name)
-  return <span style={{ width: 3, height: 13, borderRadius: 2, backgroundColor: color, flexShrink: 0, display: 'inline-block' }} />
-}
+const GOLD = 'var(--gold)'
 
 export function Sidebar({
   view, onViewChange, activeBranch, onBranchChange,
@@ -45,203 +41,105 @@ export function Sidebar({
     return () => mq.removeEventListener('change', handler)
   }, [])
 
-  const showExpanded = isMobile ? true : expanded
-  const W = isMobile ? 220 : (expanded ? 168 : 44)
+  const open = isMobile ? true : expanded
+  const W = isMobile ? 240 : (expanded ? 200 : 56)
+  const after = () => { if (isMobile) onMobileClose?.() }
+
+  const item = (active: boolean): React.CSSProperties => ({
+    display: 'flex', alignItems: 'center', gap: 10, width: '100%',
+    justifyContent: open ? 'flex-start' : 'center',
+    padding: open ? '8px 12px' : '8px 0', borderRadius: 10,
+    color: active ? GOLD : 'rgba(255,255,255,0.75)',
+    background: active ? 'rgba(255,255,255,0.08)' : 'transparent',
+    transition: 'all 0.15s ease',
+  })
 
   const inner = (
-    <div className="flex flex-col h-full" style={{ width: W }}>
-      {/* Brand + toggle */}
-      <div
-        className="relative flex items-center shrink-0"
-        style={{
-          height: 52,
-          borderBottom: '1px solid var(--t-border)',
-          background: 'var(--t-card)',
-          justifyContent: showExpanded ? 'center' : 'center',
-        }}
-      >
-        {showExpanded && (
-          <span className="text-xs font-bold tracking-[0.2em] uppercase" style={{ color: 'var(--t-text)' }}>
-            Sentry
-          </span>
-        )}
-        {isMobile ? (
-          <button
-            onClick={onMobileClose}
-            className="absolute right-1.5 btn-ghost p-1"
-            style={{ color: 'var(--t-text4)' }}
-          >
-            <X size={14} />
-          </button>
-        ) : (
-          <button
-            onClick={() => setExpanded(e => !e)}
-            className="absolute right-1.5 btn-ghost p-1"
-            style={{ color: 'var(--t-text4)' }}
-            title={expanded ? 'Slim sidebar' : 'Expand sidebar'}
-          >
-            {expanded ? <PanelLeftClose size={13} /> : <PanelLeftOpen size={13} />}
-          </button>
-        )}
-      </div>
-
-      {/* Hall shortcut */}
-      <div className="px-2 pt-2.5 pb-1.5">
+    <div className="flex flex-col h-full text-white" style={{ width: W, background: '#000' }}>
+      <div className="flex items-center shrink-0 px-4" style={{ height: 60, justifyContent: open ? 'space-between' : 'center' }}>
+        {open && <span className="display" style={{ fontSize: 24 }}>SENTRY<span style={{ color: GOLD }}>.</span></span>}
         <button
-          onClick={onSwitchToTeux}
-          className="w-full flex items-center px-2 py-1.5 rounded-lg text-xs transition-all"
-          style={{ color: 'var(--t-accent)', backgroundColor: 'var(--t-accent-sub)', fontWeight: 500, gap: showExpanded ? 6 : 0, justifyContent: showExpanded ? 'flex-start' : 'center' }}
-          title="Hall"
+          onClick={isMobile ? onMobileClose : () => setExpanded(e => !e)}
+          className="p-1 rounded-full hover:bg-white/10"
+          style={{ color: 'rgba(255,255,255,0.6)' }}
         >
-          <Columns size={13} />
-          {showExpanded && <span>Hall</span>}
+          {isMobile ? <X size={18} /> : expanded ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
         </button>
       </div>
 
-      {/* Separator */}
-      <div className="mx-2 mb-1 flex items-center gap-1.5">
-        <div className="flex-1 h-px" style={{ background: 'var(--t-border)' }} />
-        {showExpanded && <span style={{ color: 'var(--t-text4)', fontSize: 8, letterSpacing: '0.12em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Control</span>}
-        <div className="flex-1 h-px" style={{ background: 'var(--t-border)' }} />
-      </div>
-
-      {/* New Task */}
-      <div className="px-2 pb-1.5">
+      <div className="px-3 space-y-1.5">
+        <button onClick={onSwitchToTeux} style={item(false)} title="Hall" className="hover:bg-white/10">
+          <Columns size={16} />
+          {open && <span className="display" style={{ fontSize: 19 }}>HALL</span>}
+        </button>
         <button
-          onClick={onAddTask}
-          className="btn-dark w-full justify-center text-xs py-1.5"
-          title="New Task"
+          onClick={() => { onAddTask(); after() }}
+          className="w-full flex items-center justify-center gap-2 rounded-full transition-opacity hover:opacity-90"
+          style={{ height: 40, background: GOLD, color: '#000' }}
+          title="New to-do"
         >
-          {showExpanded ? 'New Task' : '+'}
+          <Plus size={17} strokeWidth={2.5} />
+          {open && <span className="display" style={{ fontSize: 18 }}>NEW TO-DO</span>}
         </button>
       </div>
 
-      {/* Views */}
-      <nav className="px-2 space-y-0.5">
-        {LEGACY_VIEWS.map(v => {
-          const active = view === v.id
+      <div className="px-3 mt-5">
+        {open && <div className="section-label px-3 mb-1.5" style={{ color: 'rgba(255,255,255,0.4)' }}>Control</div>}
+        {VIEWS.map(v => {
+          const active = view === v.id && (v.id !== 'branch' || activeBranch === null)
           return (
-            <button
-              key={v.id}
-              onClick={() => { onViewChange(v.id); if (isMobile) onMobileClose?.() }}
-              className="w-full flex items-center py-1.5 rounded-lg text-xs transition-all"
-              style={{
-                gap: showExpanded ? 6 : 0,
-                justifyContent: showExpanded ? 'flex-start' : 'center',
-                paddingLeft: showExpanded ? 8 : 0,
-                paddingRight: showExpanded ? 8 : 0,
-                backgroundColor: active ? 'var(--t-accent-sub)' : 'transparent',
-                color: active ? 'var(--t-accent)' : 'var(--t-text2)',
-                fontWeight: active ? 600 : 400,
-                borderLeft: showExpanded && active ? '2px solid var(--t-accent)' : '2px solid transparent',
-              }}
-              title={v.label}
-              onMouseEnter={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--t-hover)' }}
-              onMouseLeave={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'transparent' }}
-            >
-              {v.icon}
-              {showExpanded && <span style={{ whiteSpace: 'nowrap' }}>{v.label}</span>}
+            <button key={v.id} onClick={() => { onViewChange(v.id); if (v.id === 'branch') onBranchChange(null); after() }} style={item(active)} className={active ? '' : 'hover:bg-white/10'} title={v.label}>
+              <span className="display" style={{ fontSize: open ? 20 : 18 }}>{open ? v.label : v.short}</span>
             </button>
           )
         })}
-      </nav>
+      </div>
 
-      {/* Branches */}
-      <div className="px-2 pt-2.5 border-t flex-1 overflow-y-auto mt-1.5" style={{ borderColor: 'var(--t-border)' }}>
-        <div className="flex items-center justify-between px-2 mb-1.5">
-          {showExpanded && (
-            <p style={{ color: 'var(--t-text4)', fontSize: 9, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em', whiteSpace: 'nowrap' }}>
-              Branches
-            </p>
-          )}
-          <button onClick={onManageBranches} title="Manage branches" style={{ color: 'var(--t-text4)' }} className="btn-ghost p-0.5">
-            <Settings size={11} />
+      <div className="px-3 mt-5 flex-1 overflow-y-auto">
+        <div className="flex items-center justify-between px-3 mb-1.5">
+          {open && <span className="section-label" style={{ color: 'rgba(255,255,255,0.4)' }}>Branches</span>}
+          <button onClick={() => { onManageBranches(); after() }} title="Manage branches" className="p-1 rounded-full hover:bg-white/10" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            <Settings size={13} />
           </button>
         </div>
-        {[null, ...branches.map(b => b.name)].map(b => {
-          const active = activeBranch === b
+        {branches.map(b => {
+          const active = view === 'branch' && activeBranch === b.name
           return (
             <button
-              key={b ?? 'all'}
-              onClick={() => {
-                onBranchChange(b)
-                if (b !== null) onViewChange('branch')
-                if (isMobile) onMobileClose?.()
-              }}
-              className="w-full flex items-center py-1 rounded-lg text-xs transition-all mb-0.5"
-              style={{
-                gap: showExpanded ? 6 : 0,
-                justifyContent: showExpanded ? 'flex-start' : 'center',
-                paddingLeft: showExpanded ? 8 : 0,
-                paddingRight: showExpanded ? 8 : 0,
-                backgroundColor: active ? 'var(--t-accent-sub)' : 'transparent',
-                color: active ? 'var(--t-accent)' : 'var(--t-text2)',
-                fontWeight: active ? 600 : 400,
-                borderLeft: showExpanded && active ? '2px solid var(--t-accent)' : '2px solid transparent',
-              }}
-              title={b ?? 'All'}
-              onMouseEnter={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--t-hover)' }}
-              onMouseLeave={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'transparent' }}
+              key={b.id}
+              onClick={() => { onBranchChange(b.name); onViewChange('branch'); after() }}
+              style={item(active)}
+              className={active ? '' : 'hover:bg-white/10'}
+              title={b.name}
             >
-              <BranchDot name={b} />
-              {showExpanded && <span style={{ whiteSpace: 'nowrap' }}>{b ?? 'All'}</span>}
+              <span style={{ width: 9, height: 9, borderRadius: 9999, background: b.color, flexShrink: 0 }} />
+              {open && <span className="truncate text-sm font-bold">{b.name}</span>}
             </button>
           )
         })}
       </div>
 
-      {/* Sign out */}
-      <div className="p-2 border-t" style={{ borderColor: 'var(--t-border)' }}>
-        <button
-          onClick={onSignOut}
-          className="w-full flex items-center py-1.5 rounded-lg text-xs transition-all text-red-500 hover:bg-red-500/10"
-          style={{ gap: showExpanded ? 6 : 0, justifyContent: showExpanded ? 'flex-start' : 'center', paddingLeft: showExpanded ? 8 : 0 }}
-          title="Sign Out"
-        >
-          <LogOut size={13} />
-          {showExpanded && <span>Sign Out</span>}
+      <div className="p-3">
+        <button onClick={onSignOut} style={item(false)} className="hover:bg-white/10" title="Sign out">
+          <LogOut size={15} />
+          {open && <span className="text-sm font-bold">Sign out</span>}
         </button>
       </div>
     </div>
   )
 
   if (isMobile) {
+    if (!mobileOpen) return null
     return (
       <>
-        {/* Backdrop */}
-        {mobileOpen && (
-          <div
-            className="fixed inset-0 z-40"
-            style={{ background: 'rgba(35,42,46,0.4)' }}
-            onClick={onMobileClose}
-          />
-        )}
-        {/* Slide-in panel */}
-        <div
-          className="fixed inset-y-0 left-0 z-50 flex flex-col overflow-hidden"
-          style={{
-            width: mobileOpen ? 220 : 0,
-            transition: 'width 0.2s ease',
-            backgroundColor: 'var(--t-card)',
-            borderRight: '1px solid var(--t-border)',
-          }}
-        >
-          {mobileOpen && inner}
-        </div>
+        <div className="fixed inset-0 z-40" style={{ background: 'rgba(0,0,0,0.4)' }} onClick={onMobileClose} />
+        <div className="fixed inset-y-0 left-0 z-50 flex flex-col">{inner}</div>
       </>
     )
   }
 
   return (
-    <aside
-      className="shrink-0 flex flex-col h-screen sticky top-0 border-r overflow-hidden"
-      style={{
-        width: expanded ? 168 : 44,
-        transition: 'width 0.2s ease',
-        backgroundColor: 'var(--t-card)',
-        borderColor: 'var(--t-border)',
-      }}
-    >
+    <aside className="shrink-0 flex flex-col h-screen sticky top-0 overflow-hidden" style={{ width: W, transition: 'width 0.2s ease', background: '#000' }}>
       {inner}
     </aside>
   )

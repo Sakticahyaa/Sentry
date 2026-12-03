@@ -134,12 +134,7 @@ export default function App() {
     setView('columns')
   }
 
-  return (
-    <BranchesContext.Provider value={{ branches, getColor }}>
-      <Routes>
-
-        {/* ── Teux layout ──────────────────────────────────────────────────── */}
-        <Route path="/hall" element={isMobile ? (
+  const renderMobile = (initialTab: 'today' | 'control') => (
           <>
             {loading ? (
               <div className="m-app" style={{ alignItems: 'center', justifyContent: 'center' }}>
@@ -147,6 +142,8 @@ export default function App() {
               </div>
             ) : (
               <MobileHall
+                key={initialTab}
+                initialTab={initialTab}
                 email={user.email ?? ''}
                 tasks={tasks}
                 branches={branches}
@@ -172,6 +169,15 @@ export default function App() {
               />
             )}
           </>
+  )
+
+  return (
+    <BranchesContext.Provider value={{ branches, getColor }}>
+      <Routes>
+
+        {/* ── Teux layout ──────────────────────────────────────────────────── */}
+        <Route path="/hall" element={isMobile ? (
+          renderMobile('today')
         ) : (
           <div className="flex flex-col" style={{ height: '100vh', overflow: 'hidden' }}>
             <TopBar
@@ -233,7 +239,7 @@ export default function App() {
         )} />
 
         {/* ── Legacy layout ─────────────────────────────────────────────────── */}
-        <Route path="/control" element={(() => {
+        <Route path="/control" element={isMobile ? renderMobile('control') : (() => {
           const filteredTasks = search
             ? tasks.filter(t =>
                 t.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -258,39 +264,21 @@ export default function App() {
 
               <div className="flex flex-col flex-1 overflow-hidden">
                 {/* Top bar */}
-                <div
-                  className="relative flex items-center gap-2 px-4 shrink-0"
-                  style={{ height: 52, borderBottom: '1px solid var(--t-border)', background: 'var(--t-card)' }}
-                >
-                  {/* Hamburger — mobile only */}
-                  <button
-                    className="sm:hidden btn-ghost p-1.5 mr-1"
-                    onClick={() => setMobileSidebar(true)}
-                    style={{ color: 'var(--t-text3)' }}
-                  >
-                    <Menu size={16} />
+                <div className="flex items-center gap-3 px-4 sm:px-6 shrink-0 bg-white" style={{ height: 60, borderBottom: '1px solid var(--border)' }}>
+                  <button className="sm:hidden btn-ghost p-1.5" onClick={() => setMobileSidebar(true)}>
+                    <Menu size={20} />
                   </button>
-                  <span
-                    className="absolute left-1/2 -translate-x-1/2 text-xs font-bold tracking-[0.2em] uppercase pointer-events-none"
-                    style={{ color: 'var(--t-text)' }}
-                  >
-                    Sentry
+                  <span className="display" style={{ fontSize: 26 }}>
+                    {legacyView === 'branch' ? (activeBranch ?? 'ALL BRANCHES') : legacyView === 'board' ? 'BOARD' : legacyView === 'daily' ? 'DAILY' : 'HALL'}
                   </span>
                   <div className="flex-1" />
-                  <div className="relative w-48">
-                    <input
-                      className="input pl-3 pr-3 py-1 text-xs w-full"
-                      placeholder="Search..."
-                      value={search}
-                      onChange={e => setSearch(e.target.value)}
-                    />
-                  </div>
-                  <button onClick={toggleTheme} className="btn-ghost p-2">
-                    {theme === 'dark'
-                      ? <span style={{ color: '#C9A84C', fontSize: 14 }}>☀</span>
-                      : <span style={{ color: 'var(--t-accent)', fontSize: 14 }}>☾</span>
-                    }
-                  </button>
+                  <input
+                    className="input"
+                    style={{ width: 220, paddingTop: 7, paddingBottom: 7 }}
+                    placeholder="Search to-dos…"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                  />
                 </div>
 
                 <div className="flex-1 overflow-hidden flex flex-col min-h-0">
