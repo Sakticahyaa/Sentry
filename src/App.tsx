@@ -13,6 +13,7 @@ import { CalendarView } from './components/CalendarView'
 import { Backlog } from './components/Backlog'
 import { BranchManager } from './components/BranchManager'
 import { Sidebar } from './components/Sidebar'
+import { MobileHall } from './components/mobile/MobileHall'
 import { DailyView } from './components/views/DailyView'
 import { BoardView } from './components/views/BoardView'
 import { BranchView } from './components/views/BranchView'
@@ -56,6 +57,13 @@ export default function App() {
   const [mobileSidebar, setMobileSidebar] = useState(false)
 
   const { theme, toggle: toggleTheme } = useTheme()
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 640px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)')
+    const h = (e: MediaQueryListEvent) => setIsMobile(e.matches)
+    mq.addEventListener('change', h)
+    return () => mq.removeEventListener('change', h)
+  }, [])
   const rolledOver = useRef(false)
 
   // Force 1-col on mobile
@@ -131,7 +139,40 @@ export default function App() {
       <Routes>
 
         {/* ── Teux layout ──────────────────────────────────────────────────── */}
-        <Route path="/hall" element={
+        <Route path="/hall" element={isMobile ? (
+          <>
+            {loading ? (
+              <div className="m-app" style={{ alignItems: 'center', justifyContent: 'center' }}>
+                <span className="m-display" style={{ fontSize: 22, color: 'var(--m-muted)' }}>LOADING…</span>
+              </div>
+            ) : (
+              <MobileHall
+                email={user.email ?? ''}
+                tasks={tasks}
+                branches={branches}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                onToggleDone={handleToggleDone}
+                onEdit={editTask}
+                onDelete={removeTask}
+                onAdd={addTask}
+                onReorder={reorder}
+                onManageBranches={() => setShowBranchMgr(true)}
+                onOpenControl={() => navigate('/control')}
+                onSignOut={signOut}
+              />
+            )}
+            {showBranchMgr && (
+              <BranchManager
+                branches={branches}
+                onAdd={addBranch}
+                onDelete={removeBranch}
+                onEdit={editBranch}
+                onClose={() => setShowBranchMgr(false)}
+              />
+            )}
+          </>
+        ) : (
           <div className="flex flex-col" style={{ height: '100vh', overflow: 'hidden' }}>
             <TopBar
               colCount={colCount}
@@ -189,7 +230,7 @@ export default function App() {
               />
             )}
           </div>
-        } />
+        )} />
 
         {/* ── Legacy layout ─────────────────────────────────────────────────── */}
         <Route path="/control" element={(() => {
