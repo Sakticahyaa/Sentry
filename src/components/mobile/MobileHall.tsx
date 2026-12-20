@@ -10,6 +10,7 @@ import type { Task, TaskInsert, BranchRecord } from '../../types/task'
 import { MobileTaskRow } from './MobileTaskRow'
 import { MobileTaskSheet } from './MobileTaskSheet'
 import { MobileControl } from './MobileControl'
+import { useToday } from '../../hooks/useToday'
 
 type Tab = 'today' | 'someday' | 'menu' | 'control'
 const NO_BRANCH = '__none__'
@@ -189,6 +190,14 @@ export function MobileHall(props: Props) {
   const [tab, setTab] = useState<Tab>(props.initialTab ?? 'today')
   const [prevTab, setPrevTab] = useState<Tab>('today')
   const [day, setDay] = useState<Date>(() => new Date())
+  // If you were looking at "today" and the date changes, follow it to the new today
+  const todayKey = useToday()
+  const prevTodayKey = useRef(todayKey)
+  useEffect(() => {
+    if (prevTodayKey.current === todayKey) return
+    if (ymd(day) === prevTodayKey.current) setDay(new Date())
+    prevTodayKey.current = todayKey
+  }, [todayKey])
   const [list, setList] = useState<string | null>(null)       // branch name / NO_BRANCH
   const [adding, setAdding] = useState(false)
   const [openTask, setOpenTask] = useState<Task | null>(null)

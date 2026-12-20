@@ -6,6 +6,7 @@ import { useAuth } from './hooks/useAuth'
 import { useTasks } from './hooks/useTasks'
 import { useBranches, BranchesContext } from './hooks/useBranches'
 import { useTheme } from './hooks/useTheme'
+import { useToday } from './hooks/useToday'
 import { Login } from './pages/Login'
 import { TopBar } from './components/TopBar'
 import { TeuxView } from './components/TeuxView'
@@ -64,7 +65,6 @@ export default function App() {
     mq.addEventListener('change', h)
     return () => mq.removeEventListener('change', h)
   }, [])
-  const rolledOver = useRef(false)
 
   // Force 1-col on mobile
   useEffect(() => {
@@ -77,40 +77,40 @@ export default function App() {
     return () => mq.removeEventListener('change', (e) => apply(e.matches))
   }, [])
 
-  const { tasks, loading, addTask, editTask, removeTask, reorder, setTasks } = useTasks(undefined, !!user)
+  const { tasks, loading, addTask, editTask, removeTask, reorder, setTasks, bulkUpdate, reload } = useTasks(undefined, !!user)
   const { branches, getColor, addBranch, removeBranch, editBranch } = useBranches(!!user)
 
-  const tasksRef = useRef(tasks)
-  const editTaskRef = useRef(editTask)
-  useEffect(() => { tasksRef.current = tasks }, [tasks])
-  useEffect(() => { editTaskRef.current = editTask }, [editTask])
+  // ── Daily rollover ─────────────────────────────────────────────────────────
+  // Unfinished to-dos dated before today move to today: on first load, and
+  // whenever the date changes (checked on resume, focus, and every minute).
+  const today = useToday()
+  const lastRolled = useRef<string | null>(null)
+  const refreshing = useRef(false)
 
-  // Auto-roll overdue incomplete tasks to today on first load
   useEffect(() => {
-    if (loading || rolledOver.current) return
-    rolledOver.current = true
-    const today = format(new Date(), 'yyyy-MM-dd')
-    const overdue = tasks.filter(t => t.assigned_date && t.assigned_date < today && t.status !== 'Done')
-    overdue.forEach(t => editTask(t.id, { assigned_date: today }))
-  }, [loading])
-
-  // Auto-roll at midnight each day
-  useEffect(() => {
-    const scheduleRollover = (): ReturnType<typeof setTimeout> => {
-      const now = new Date()
-      const midnight = new Date(now)
-      midnight.setHours(24, 0, 0, 0)
-      return setTimeout(() => {
-        const today = format(new Date(), 'yyyy-MM-dd')
-        tasksRef.current
-          .filter(t => t.assigned_date && t.assigned_date < today && t.status !== 'Done')
-          .forEach(t => editTaskRef.current(t.id, { assigned_date: today }))
-        timer = scheduleRollover()
-      }, midnight.getTime() - now.getTime())
+    if (!user || loading || lastRolled.current === today) return
+    // Day changed while the app was open: fetch fresh tasks first (another
+    // device may have edited them), then roll on the next pass.
+    if (lastRolled.current !== null && !refreshing.current) {
+      refreshing.current = true
+      reload()
+      return
     }
-    let timer = scheduleRollover()
-    return () => clearTimeout(timer)
-  }, [])
+    refreshing.current = false
+    lastRolled.current = today
+    const overdue = tasks
+      .filter(t => t.assigned_date && t.assigned_date < today && t.status !== 'Done')
+      .map(t => t.id)
+    if (overdue.length) bulkUpdate(overdue, { assigned_date: today })
+  }, [user, loading, today])
+
+  // When the day changes, move the desktop Hall to the new today as well
+  const prevToday = useRef(today)
+  useEffect(() => {
+    if (prevToday.current === today) return
+    prevToday.current = today
+    handleToday()
+  }, [today])
 
   if (authLoading) {
     return (
