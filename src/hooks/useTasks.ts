@@ -13,16 +13,19 @@ const defaultFilters: Filters = {
 export function useTasks(initialFilters?: Partial<Filters>, enabled = true) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
+  // True only once tasks have really been fetched (not while signed out / before auth resolves)
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filters, setFilters] = useState<Filters>({ ...defaultFilters, ...initialFilters })
 
   const load = useCallback(async () => {
-    if (!enabled) { setLoading(false); return }
+    if (!enabled) { setLoaded(false); setLoading(false); return }
     setLoading(true)
     setError(null)
     try {
       const data = await fetchTasks(filters)
       setTasks(data)
+      setLoaded(true)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -73,6 +76,7 @@ export function useTasks(initialFilters?: Partial<Filters>, enabled = true) {
   return {
     tasks,
     loading,
+    loaded,
     error,
     filters,
     reload: load,

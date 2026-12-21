@@ -77,7 +77,7 @@ export default function App() {
     return () => mq.removeEventListener('change', (e) => apply(e.matches))
   }, [])
 
-  const { tasks, loading, addTask, editTask, removeTask, reorder, setTasks, bulkUpdate, reload } = useTasks(undefined, !!user)
+  const { tasks, loading, loaded, addTask, editTask, removeTask, reorder, setTasks, bulkUpdate, reload } = useTasks(undefined, !!user)
   const { branches, getColor, addBranch, removeBranch, editBranch } = useBranches(!!user)
 
   // ── Daily rollover ─────────────────────────────────────────────────────────
@@ -88,7 +88,7 @@ export default function App() {
   const refreshing = useRef(false)
 
   useEffect(() => {
-    if (!user || loading || lastRolled.current === today) return
+    if (!user || !loaded || loading || lastRolled.current === today) return
     // Day changed while the app was open: fetch fresh tasks first (another
     // device may have edited them), then roll on the next pass.
     if (lastRolled.current !== null && !refreshing.current) {
@@ -102,7 +102,7 @@ export default function App() {
       .filter(t => t.assigned_date && t.assigned_date < today && t.status !== 'Done')
       .map(t => t.id)
     if (overdue.length) bulkUpdate(overdue, { assigned_date: today })
-  }, [user, loading, today])
+  }, [user, loaded, loading, today])
 
   // When the day changes, move the desktop Hall to the new today as well
   const prevToday = useRef(today)
