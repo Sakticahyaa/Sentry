@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { X, Check, Trash2 } from 'lucide-react'
 import { addDays, format } from 'date-fns'
 import type { Task, TaskInsert } from '../../types/task'
@@ -21,6 +21,7 @@ export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
   const [notes, setNotes]   = useState(task.notes ?? '')
   const [confirmDel, setConfirmDel] = useState(false)
   const [saving, setSaving] = useState(false)
+  const dateRef = useRef<HTMLInputElement>(null)
 
   const today = ymd(new Date())
   const tomorrow = ymd(addDays(new Date(), 1))
@@ -56,15 +57,27 @@ export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
           <button className={`m-chip ${date === today ? 'on' : ''}`} onClick={() => setDate(today)}>Today</button>
           <button className={`m-chip ${date === tomorrow ? 'on' : ''}`} onClick={() => setDate(tomorrow)}>Tomorrow</button>
           <button className={`m-chip ${date === null ? 'on' : ''}`} onClick={() => setDate(null)}>No date</button>
-          <label className={`m-chip ${date && date !== today && date !== tomorrow ? 'on' : ''}`}>
+          <button
+            type="button"
+            className={`m-chip ${date && date !== today && date !== tomorrow ? 'on' : ''}`}
+            style={{ position: 'relative' }}
+            onClick={() => {
+              const el = dateRef.current
+              if (!el) return
+              try { el.showPicker() } catch { el.focus(); el.click() }
+            }}
+          >
             {date && date !== today && date !== tomorrow ? format(new Date(date + 'T00:00:00'), 'd MMM') : 'Pick date'}
             <input
+              ref={dateRef}
               type="date"
+              tabIndex={-1}
+              aria-hidden
               value={date ?? ''}
               onChange={e => setDate(e.target.value || null)}
-              style={{ position: 'absolute', inset: 0, opacity: 0 }}
+              style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none', border: 0, padding: 0 }}
             />
-          </label>
+          </button>
         </div>
 
         <div className="m-section-label">BRANCH</div>

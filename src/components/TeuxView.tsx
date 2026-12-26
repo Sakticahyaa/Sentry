@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { format, addDays, isToday } from 'date-fns'
 import {
-  DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent,
+  DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDroppable,
+  type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
+import { taskOrDay, dayId, dayFromId } from '../lib/dnd'
 import type { Task } from '../types/task'
 import { TaskRow } from './TaskRow'
 
@@ -65,28 +67,24 @@ interface DayColumnProps {
   onEdit: (id: string, updates: Partial<Task>) => Promise<void>
   onDelete: (id: string) => Promise<void>
   onAdd: (data: Partial<Task>) => Promise<void>
-  onReorder: (updates: { id: string; order: number }[]) => Promise<void>
 }
 
-function DayColumn({ date, tasks, wide, onToggleDone, onEdit, onDelete, onAdd, onReorder }: DayColumnProps) {
+function DayColumn({ date, tasks, wide, onToggleDone, onEdit, onDelete, onAdd }: DayColumnProps) {
   const key = format(date, 'yyyy-MM-dd')
   const dayTasks = sortTasks(tasks.filter(t => t.assigned_date === key))
   const today = isToday(date)
   const [adding, setAdding] = useState(false)
-
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
-
-  const handleDragEnd = async ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return
-    const moved = arrayMove(dayTasks, dayTasks.findIndex(t => t.id === active.id), dayTasks.findIndex(t => t.id === over.id))
-    await onReorder(moved.map((t, i) => ({ id: t.id, order: i })))
-  }
+  const { setNodeRef, isOver } = useDroppable({ id: dayId(key) })
 
   const nextOrder = dayTasks.reduce((m, t) => Math.max(m, t.order), -1) + 1
   const fillers = Math.max(0, 14 - dayTasks.length - (adding ? 1 : 0))
 
   return (
-    <div className="flex flex-col min-h-full" style={{ minWidth: 0, borderRight: '1px solid var(--border)' }}>
+    <div
+      ref={setNodeRef}
+      className="flex flex-col min-h-full transition-colors"
+      style={{ minWidth: 0, borderRight: '1px solid var(--border)', background: isOver ? 'rgba(201,168,76,0.07)' : undefined }}
+    >
       <div className="px-4 pt-6 pb-3 shrink-0">
         <div className="display truncate" style={{ fontSize: wide ? 34 : 26, color: today ? 'var(--gold)' : 'var(--dark)' }}>
           {format(date, 'EEEE')}
@@ -95,13 +93,11 @@ function DayColumn({ date, tasks, wide, onToggleDone, onEdit, onDelete, onAdd, o
       </div>
 
       <div className="flex-1">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={dayTasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
-            {dayTasks.map(task => (
-              <TaskRow key={task.id} task={task} compact onToggleDone={onToggleDone} onEdit={onEdit} onDelete={onDelete} />
-            ))}
-          </SortableContext>
-        </DndContext>
+        <SortableContext items={dayTasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
+          {dayTasks.map(task => (
+            <TaskRow key={task.id} task={task} compact ghost onToggleDone={onToggleDone} onEdit={onEdit} onDelete={onDelete} />
+          ))}
+        </SortableContext>
 
         {adding && (
           <InlineAdd
@@ -125,8 +121,46 @@ function DayColumn({ date, tasks, wide, onToggleDone, onEdit, onDelete, onAdd, o
 
 export function TeuxView({ colCount, startDate, tasks, onToggleDone, onEdit, onDelete, onAdd, onReorder }: TeuxViewProps) {
   const days = Array.from({ length: colCount }, (_, i) => addDays(startDate, i))
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  const [dragId, setDragId] = useState<string | null>(null)
+  const dragTask = dragId ? tasks.find(t => t.id === dragId) ?? null : null
+
+  const onDragStart = ({ active }: DragStartEvent) => setDragId(String(active.id))
+  const onDragEnd = async ({ active, over }: DragEndEvent) => {
+    setDragId(null)
+    if (!over || active.id === over.id) return
+    const task = tasks.find(t => t.id === active.id)
+    if (!task) return
+    const overTask = tasks.find(t => t.id === over.id)
+    const target = dayFromId(over.id) ?? overTask?.assigned_date ?? null
+    if (!target) return
+    const column = sortTasks(tasks.filter(t => t.assigned_date === target && t.id !== task.id))
+
+    if (task.assigned_date === target) {
+      // Reorder inside the same day
+      const own = sortTasks(tasks.filter(t => t.assigned_date === target))
+      const from = own.findIndex(t => t.id === task.id)
+      const to = overTask ? own.findIndex(t => t.id === overTask.id) : own.length - 1
+      if (from < 0 || to < 0 || from === to) return
+      await onReorder(arrayMove(own, from, to).map((t, i) => ({ id: t.id, order: i })))
+      return
+    }
+
+    // Move to another day: drop above the row it landed on, or at the bottom
+    const at = overTask ? column.findIndex(t => t.id === overTask.id) : column.length
+    const next = [...column.slice(0, at), task, ...column.slice(at)]
+    await onEdit(task.id, { assigned_date: target, order: at })
+    await onReorder(next.map((t, i) => ({ id: t.id, order: i })))
+  }
 
   return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={taskOrDay}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => setDragId(null)}
+    >
     <div className="flex-1 overflow-auto bg-white">
       <div
         className="grid min-h-full"
@@ -142,10 +176,22 @@ export function TeuxView({ colCount, startDate, tasks, onToggleDone, onEdit, onD
             onEdit={onEdit}
             onDelete={onDelete}
             onAdd={onAdd}
-            onReorder={onReorder}
           />
         ))}
       </div>
     </div>
+    <DragOverlay dropAnimation={null}>
+      {dragTask && (
+        <div
+          className="flex items-center gap-3 pl-1 pr-3 bg-white"
+          style={{ minHeight: 46, boxShadow: '0 10px 28px rgba(0,0,0,0.18)', border: '1px solid var(--border)', cursor: 'grabbing' }}
+        >
+          <span style={{ width: 14 }} />
+          <span className={`checkbox ${dragTask.status === 'Done' ? 'done' : ''}`} />
+          <span className="truncate" style={{ fontSize: 14.5 }}>{dragTask.title}</span>
+        </div>
+      )}
+    </DragOverlay>
+    </DndContext>
   )
 }

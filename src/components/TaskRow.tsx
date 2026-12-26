@@ -15,12 +15,14 @@ interface TaskRowProps {
   showBranch?: boolean
   /** Single-line row (branch shown as a dot) so lines align across day columns */
   compact?: boolean
+  /** A DragOverlay draws the moving copy; fade the original instead of lifting it */
+  ghost?: boolean
   onToggleDone: (task: Task) => Promise<void> | void
   onEdit: (id: string, updates: Partial<Task>) => Promise<void>
   onDelete: (id: string) => Promise<void>
 }
 
-export function TaskRow({ task, meta, draggable = true, showBranch = true, compact = false, onToggleDone, onEdit, onDelete }: TaskRowProps) {
+export function TaskRow({ task, meta, draggable = true, showBranch = true, compact = false, ghost = false, onToggleDone, onEdit, onDelete }: TaskRowProps) {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const isDone = task.status === 'Done'
@@ -40,8 +42,9 @@ export function TaskRow({ task, meta, draggable = true, showBranch = true, compa
           minHeight: 46,
           borderBottom: '1px solid var(--border)',
           background: '#fff',
-          zIndex: isDragging ? 10 : undefined,
-          boxShadow: isDragging ? '0 8px 24px rgba(0,0,0,0.15)' : undefined,
+          zIndex: isDragging && !ghost ? 10 : undefined,
+          boxShadow: isDragging && !ghost ? '0 8px 24px rgba(0,0,0,0.15)' : undefined,
+          opacity: isDragging && ghost ? 0.3 : undefined,
         }}
       >
         {draggable ? (

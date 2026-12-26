@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { addDays, format, isToday, isSameDay, startOfDay, differenceInCalendarDays } from 'date-fns'
 import { Plus, Menu, X, Check, ChevronLeft, ChevronRight, User, LogOut } from 'lucide-react'
 import {
-  DndContext, closestCenter, MouseSensor, TouchSensor, useSensor, useSensors,
-  type DragEndEvent, type Modifier,
+  DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, useDroppable, useDndMonitor,
+  type DragEndEvent, type DragStartEvent, type Modifier,
 } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
+import { taskOrDay, dayId, dayFromId } from '../../lib/dnd'
 import type { Task, TaskInsert, BranchRecord } from '../../types/task'
 import { MobileTaskRow } from './MobileTaskRow'
 import { MobileTaskSheet } from './MobileTaskSheet'
@@ -54,17 +55,12 @@ interface ListProps {
   onToggleDone: (t: Task) => void
   onOpen: (t: Task) => void
   onAdd: (data: Partial<TaskInsert>) => Promise<void>
-  onReorder: (updates: { id: string; order: number }[]) => Promise<void>
 }
 
-function TaskList({ tasks, adding, setAdding, newTask, showBranch, swipeLabel, onSwipeRight, onToggleDone, onOpen, onAdd, onReorder }: ListProps) {
+/** Rendered inside MobileHall's DndContext */
+function TaskList({ tasks, adding, setAdding, newTask, showBranch, swipeLabel, onSwipeRight, onToggleDone, onOpen, onAdd }: ListProps) {
   const [draft, setDraft] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { delay: 300, tolerance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 6 } }),
-  )
 
   useEffect(() => { if (adding) inputRef.current?.focus() }, [adding])
 
@@ -77,33 +73,23 @@ function TaskList({ tasks, adding, setAdding, newTask, showBranch, swipeLabel, o
     if (title) await onAdd({ ...newTask, title, status: 'Not Yet', order: nextOrder })
   }
 
-  const handleDragEnd = async ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return
-    const from = tasks.findIndex(t => t.id === active.id)
-    const to = tasks.findIndex(t => t.id === over.id)
-    const moved = arrayMove(tasks, from, to)
-    await onReorder(moved.map((t, i) => ({ id: t.id, order: i })))
-  }
-
   const fillers = Math.max(0, 9 - tasks.length - (adding ? 1 : 0))
 
   return (
     <div className="m-list">
-      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
-        <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
-          {tasks.map(t => (
-            <MobileTaskRow
-              key={t.id}
-              task={t}
-              showBranch={showBranch}
-              onToggleDone={onToggleDone}
-              onOpen={onOpen}
-              onSwipeRight={onSwipeRight}
-              swipeLabel={swipeLabel}
-            />
-          ))}
-        </SortableContext>
-      </DndContext>
+      <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
+        {tasks.map(t => (
+          <MobileTaskRow
+            key={t.id}
+            task={t}
+            showBranch={showBranch}
+            onToggleDone={onToggleDone}
+            onOpen={onOpen}
+            onSwipeRight={onSwipeRight}
+            swipeLabel={swipeLabel}
+          />
+        ))}
+      </SortableContext>
 
       {adding && (
         <div className="m-row">
@@ -135,8 +121,59 @@ function TaskList({ tasks, adding, setAdding, newTask, showBranch, swipeLabel, o
 
 // ─── Day strip ──────────────────────────────────────────────────────────────
 
+function StripDay({ d, selected, onSelect }: { d: Date; selected: Date; onSelect: (d: Date) => void }) {
+  const { setNodeRef, isOver } = useDroppable({ id: dayId(ymd(d)) })
+  return (
+    <button
+      ref={setNodeRef}
+      className={`m-day ${isSameDay(d, selected) ? 'on' : ''} ${isToday(d) ? 'today' : ''} ${isOver ? 'drop' : ''}`}
+      onClick={() => onSelect(d)}
+    >
+      <span className="m-day-circle">
+        <span className="m-day-date">{format(d, 'd/M')}</span>
+        <span className="m-day-name">{format(d, 'EEE').toUpperCase()}</span>
+      </span>
+    </button>
+  )
+}
+
+/** While a to-do is dragged near the strip's left/right edge, scroll the strip */
+function useEdgeScroll(ref: React.RefObject<HTMLDivElement | null>) {
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  const raf = useRef<number | null>(null)
+  const stop = () => {
+    pointer.current = null
+    if (raf.current !== null) cancelAnimationFrame(raf.current)
+    raf.current = null
+  }
+  const loop = () => {
+    const el = ref.current, p = pointer.current
+    if (el && p) {
+      const r = el.getBoundingClientRect()
+      if (p.y >= r.top - 20 && p.y <= r.bottom + 20) {
+        const edge = r.width * 0.12
+        if (p.x < r.left + edge) el.scrollLeft -= 6
+        else if (p.x > r.right - edge) el.scrollLeft += 6
+      }
+    }
+    raf.current = requestAnimationFrame(loop)
+  }
+  useDndMonitor({
+    onDragStart: () => { if (raf.current === null) raf.current = requestAnimationFrame(loop) },
+    onDragMove: ({ activatorEvent, delta }) => {
+      const e = activatorEvent as TouchEvent & MouseEvent
+      const start = 'touches' in e && e.touches?.length ? e.touches[0] : e
+      pointer.current = { x: start.clientX + delta.x, y: start.clientY + delta.y }
+    },
+    onDragEnd: stop,
+    onDragCancel: stop,
+  })
+  useEffect(() => stop, [])
+}
+
 function DayStrip({ selected, onSelect }: { selected: Date; onSelect: (d: Date) => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  useEdgeScroll(ref)
   const first = useRef(true)
   const anchor = useMemo(() => startOfDay(new Date()), [])
   // Range grows to include whatever day is selected
@@ -156,18 +193,7 @@ function DayStrip({ selected, onSelect }: { selected: Date; onSelect: (d: Date) 
 
   return (
     <div className="m-daystrip" ref={ref}>
-      {days.map(d => (
-        <button
-          key={ymd(d)}
-          className={`m-day ${isSameDay(d, selected) ? 'on' : ''} ${isToday(d) ? 'today' : ''}`}
-          onClick={() => onSelect(d)}
-        >
-          <span className="m-day-circle">
-            <span className="m-day-date">{format(d, 'd/M')}</span>
-            <span className="m-day-name">{format(d, 'EEE').toUpperCase()}</span>
-          </span>
-        </button>
-      ))}
+      {days.map(d => <StripDay key={ymd(d)} d={d} selected={selected} onSelect={onSelect} />)}
     </div>
   )
 }
@@ -215,16 +241,25 @@ export function MobileHall(props: Props) {
     setTab(t)
   }
 
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { delay: 300, tolerance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 6 } }),
+  )
+  const [dragId, setDragId] = useState<string | null>(null)
+  const dragTask = dragId ? tasks.find(t => t.id === dragId) ?? null : null
+
   const toggle = (t: Task) => { onToggleDone(t) }
   const moveTo = (date: string | null) => (t: Task) => { onEdit(t.id, { assigned_date: date }) }
 
   // ── Screens ──
   let body: React.ReactNode
   let fab: (() => void) | null = null
+  let sortable: Task[] | null = null   // the list currently shown, for drag & drop
 
   if (tab === 'today') {
     const key = ymd(day)
     const dayTasks = visible(tasks.filter(t => t.assigned_date === key))
+    sortable = dayTasks
     fab = () => setAdding(true)
     body = (
       <>
@@ -242,7 +277,6 @@ export function MobileHall(props: Props) {
             onToggleDone={toggle}
             onOpen={setOpenTask}
             onAdd={onAdd}
-            onReorder={onReorder}
           />
         </div>
         <DayStrip selected={day} onSelect={setDay} />
@@ -281,6 +315,7 @@ export function MobileHall(props: Props) {
     const branchName = list === NO_BRANCH ? null : list
     const branch = branches.find(b => b.name === branchName)
     const listTasks = visible(tasks.filter(t => !t.assigned_date && t.branch === branchName))
+    sortable = listTasks
     fab = () => setAdding(true)
     body = (
       <div className="m-scroll">
@@ -300,7 +335,6 @@ export function MobileHall(props: Props) {
           onToggleDone={toggle}
           onOpen={setOpenTask}
           onAdd={onAdd}
-          onReorder={onReorder}
         />
       </div>
     )
@@ -365,16 +399,61 @@ export function MobileHall(props: Props) {
         </div>
 
         <p className="m-hint">
-          Tap a to-do to edit · swipe right to push it forward · long-press to reorder.
+          Tap a to-do to edit · swipe right to push it forward · long-press to reorder, or drag it onto a day below to move it.
           Unfinished to-dos roll over to today at midnight.
         </p>
       </div>
     )
   }
 
+  const list_ = sortable
+  const onDragStart = ({ active }: DragStartEvent) => setDragId(String(active.id))
+  const onDragEnd = async ({ active, over }: DragEndEvent) => {
+    setDragId(null)
+    if (!over || !list_) return
+    const task = tasks.find(t => t.id === active.id)
+    if (!task) return
+    const date = dayFromId(over.id)
+    if (date) {
+      // Dropped on a day in the strip → move it there, at the bottom
+      if (task.assigned_date === date) return
+      const last = tasks.filter(t => t.assigned_date === date).reduce((m, t) => Math.max(m, t.order), -1)
+      await onEdit(task.id, { assigned_date: date, order: last + 1 })
+      return
+    }
+    if (active.id === over.id) return
+    const from = list_.findIndex(t => t.id === active.id)
+    const to = list_.findIndex(t => t.id === over.id)
+    if (from < 0 || to < 0) return
+    await onReorder(arrayMove(list_, from, to).map((t, i) => ({ id: t.id, order: i })))
+  }
+
+  const main = <main className="m-main">{body}</main>
+
   return (
     <div className="m-app">
-      <main className="m-main">{body}</main>
+      {sortable ? (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={taskOrDay}
+          modifiers={tab === 'today' ? [] : [restrictToVerticalAxis]}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => setDragId(null)}
+        >
+          {main}
+          <DragOverlay dropAnimation={null}>
+            {dragTask && (
+              <div className="m-row m-row-overlay">
+                <div className="m-row-inner">
+                  <span className={`m-check ${dragTask.status === 'Done' ? 'done' : ''}`} />
+                  <div className="m-row-text"><span className="m-row-title">{dragTask.title}</span></div>
+                </div>
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
+      ) : main}
 
       {fab && !adding && (
         <button className="m-fab" onClick={fab} aria-label="Add"><Plus size={30} strokeWidth={2} /></button>
