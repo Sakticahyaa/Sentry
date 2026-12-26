@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react'
-import { X, Check, Trash2 } from 'lucide-react'
-import { addDays, format } from 'date-fns'
+import { useState } from 'react'
+import { X, Check, Trash2, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  addDays, addMonths, format, startOfMonth, startOfWeek, isSameMonth, isToday,
+} from 'date-fns'
 import type { Task, TaskInsert } from '../../types/task'
 import { useBranchList } from '../../hooks/useBranches'
 
@@ -13,6 +15,39 @@ interface Props {
 
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
 
+/** In-app month calendar: the native date picker doesn't open reliably in the installed app */
+function MonthPicker({ value, onPick }: { value: string | null; onPick: (d: string) => void }) {
+  const [month, setMonth] = useState(() => startOfMonth(value ? new Date(value + 'T00:00:00') : new Date()))
+  const first = startOfWeek(month, { weekStartsOn: 1 })
+  const cells = Array.from({ length: 42 }, (_, i) => addDays(first, i))
+  const weeks = cells[35] && isSameMonth(cells[35], month) ? 6 : 5
+  return (
+    <div className="m-cal">
+      <div className="m-cal-head">
+        <button type="button" onClick={() => setMonth(m => addMonths(m, -1))} aria-label="Previous month"><ChevronLeft size={22} /></button>
+        <span className="m-display">{format(month, 'MMMM yyyy').toUpperCase()}</span>
+        <button type="button" onClick={() => setMonth(m => addMonths(m, 1))} aria-label="Next month"><ChevronRight size={22} /></button>
+      </div>
+      <div className="m-cal-grid">
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="m-cal-dow">{d}</span>)}
+        {cells.slice(0, weeks * 7).map(d => {
+          const key = ymd(d)
+          return (
+            <button
+              type="button"
+              key={key}
+              className={`m-cal-day ${isSameMonth(d, month) ? '' : 'out'} ${isToday(d) ? 'today' : ''} ${key === value ? 'on' : ''}`}
+              onClick={() => onPick(key)}
+            >
+              {format(d, 'd')}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
   const branches = useBranchList()
   const [title, setTitle]   = useState(task.title)
@@ -21,7 +56,7 @@ export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
   const [notes, setNotes]   = useState(task.notes ?? '')
   const [confirmDel, setConfirmDel] = useState(false)
   const [saving, setSaving] = useState(false)
-  const dateRef = useRef<HTMLInputElement>(null)
+  const [picking, setPicking] = useState(false)
 
   const today = ymd(new Date())
   const tomorrow = ymd(addDays(new Date(), 1))
@@ -54,31 +89,18 @@ export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
 
         <div className="m-section-label">WHEN</div>
         <div className="m-chips">
-          <button className={`m-chip ${date === today ? 'on' : ''}`} onClick={() => setDate(today)}>Today</button>
-          <button className={`m-chip ${date === tomorrow ? 'on' : ''}`} onClick={() => setDate(tomorrow)}>Tomorrow</button>
-          <button className={`m-chip ${date === null ? 'on' : ''}`} onClick={() => setDate(null)}>No date</button>
+          <button className={`m-chip ${date === today ? 'on' : ''}`} onClick={() => { setDate(today); setPicking(false) }}>Today</button>
+          <button className={`m-chip ${date === tomorrow ? 'on' : ''}`} onClick={() => { setDate(tomorrow); setPicking(false) }}>Tomorrow</button>
+          <button className={`m-chip ${date === null ? 'on' : ''}`} onClick={() => { setDate(null); setPicking(false) }}>No date</button>
           <button
             type="button"
-            className={`m-chip ${date && date !== today && date !== tomorrow ? 'on' : ''}`}
-            style={{ position: 'relative' }}
-            onClick={() => {
-              const el = dateRef.current
-              if (!el) return
-              try { el.showPicker() } catch { el.focus(); el.click() }
-            }}
+            className={`m-chip ${picking || (date && date !== today && date !== tomorrow) ? 'on' : ''}`}
+            onClick={() => setPicking(v => !v)}
           >
-            {date && date !== today && date !== tomorrow ? format(new Date(date + 'T00:00:00'), 'd MMM') : 'Pick date'}
-            <input
-              ref={dateRef}
-              type="date"
-              tabIndex={-1}
-              aria-hidden
-              value={date ?? ''}
-              onChange={e => setDate(e.target.value || null)}
-              style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none', border: 0, padding: 0 }}
-            />
+            {date && date !== today && date !== tomorrow ? format(new Date(date + 'T00:00:00'), 'd MMM yyyy') : 'Pick date'}
           </button>
         </div>
+        {picking && <MonthPicker value={date} onPick={d => { setDate(d); setPicking(false) }} />}
 
         <div className="m-section-label">BRANCH</div>
         <div className="m-chips">
