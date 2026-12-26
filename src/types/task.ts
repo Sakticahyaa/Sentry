@@ -17,6 +17,8 @@ export interface Task {
   status: Status
   notes: string | null
   assigned_date: string | null
+  /** Optional expected-done date (yyyy-MM-dd); past it and not done = overdue */
+  due_date?: string | null
   order: number
   created_at: string
   updated_at: string

@@ -296,7 +296,7 @@ export function MobileHall(props: Props) {
               <span className="m-display">{b.name.toUpperCase()}</span>
               <span className="m-list-meta">
                 {count(b.name) > 0 && <span className="m-count">{count(b.name)}</span>}
-                <BranchMark color={b.color} outline={b.outline} size="lg" />
+                <BranchMark color={b.color} outline={b.outline} size="bar-lg" />
               </span>
             </button>
           ))}

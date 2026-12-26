@@ -26,6 +26,8 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
   })
   const [submitting, setSubmitting] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [due, setDue] = useState<string | null>(initial?.due_date ?? null)
+  const [pickingDue, setPickingDue] = useState(false)
 
   const set = <K extends keyof TaskInsert>(key: K, value: TaskInsert[K] | null) =>
     setForm(prev => ({ ...prev, [key]: value }))
@@ -34,7 +36,9 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
     e.preventDefault()
     if (!form.title?.trim()) return
     setSubmitting(true)
-    try { await onSubmit(form) }
+    // Only send due_date when it changed, so saving works even before the column exists
+    const changedDue = (due ?? null) !== (initial?.due_date ?? null)
+    try { await onSubmit(changedDue ? { ...form, due_date: due } : form) }
     finally { setSubmitting(false) }
   }
 
@@ -71,6 +75,21 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
         {picking && (
           <div className="mt-2 cal-flat" style={{ maxWidth: 340 }}>
             <MonthPicker value={d ?? null} onPick={v => { set('assigned_date', v); setPicking(false) }} />
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label className="label">Expected done <span style={{ textTransform: 'none', fontWeight: 400, letterSpacing: 0 }}>(optional)</span></label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`chip ${due === null ? 'on' : ''}`} onClick={() => { setDue(null); setPickingDue(false) }}>None</button>
+          <button type="button" className={`chip ${due || pickingDue ? 'on' : ''}`} onClick={() => setPickingDue(v => !v)}>
+            {due ? format(new Date(due + 'T00:00:00'), 'd MMM yyyy') : 'Pick date'}
+          </button>
+        </div>
+        {pickingDue && (
+          <div className="mt-2 cal-flat" style={{ maxWidth: 340 }}>
+            <MonthPicker value={due} onPick={v => { setDue(v); setPickingDue(false) }} />
           </div>
         )}
       </div>

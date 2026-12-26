@@ -7,6 +7,7 @@ import { useBranchColor } from '../hooks/useBranches'
 import { Modal } from './ui/Modal'
 import { TaskForm } from './TaskForm'
 import { BranchTag } from './ui/BranchMark'
+import { isOverdue, dueLabel } from '../lib/due'
 
 interface TaskRowProps {
   task: Task
@@ -27,6 +28,7 @@ export function TaskRow({ task, meta, draggable = true, showBranch = true, compa
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const isDone = task.status === 'Done'
+  const overdue = isOverdue(task)
   const color = useBranchColor(task.branch ?? null)
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, disabled: !draggable })
@@ -46,6 +48,7 @@ export function TaskRow({ task, meta, draggable = true, showBranch = true, compa
           zIndex: isDragging && !ghost ? 10 : undefined,
           boxShadow: isDragging && !ghost ? '0 8px 24px rgba(0,0,0,0.15)' : undefined,
           opacity: isDragging && ghost ? 0.3 : undefined,
+          ...(overdue ? { boxShadow: 'inset 0 0 0 2px #dc2626', background: '#fff7f7' } : {}),
         }}
       >
         {draggable ? (
@@ -77,16 +80,18 @@ export function TaskRow({ task, meta, draggable = true, showBranch = true, compa
           >
             {task.title}
           </div>
-          {!compact && ((showBranch && task.branch) || meta) && (
+          {!compact && ((showBranch && task.branch) || meta || task.due_date) && (
             <div className="flex items-center gap-1.5 truncate" style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 1 }}>
-              {showBranch && task.branch && <><BranchTag name={task.branch} size="xs" />{task.branch}</>}
+              {showBranch && task.branch && <span>{task.branch}</span>}
               {showBranch && task.branch && meta && <span>·</span>}
               {meta && <span>{meta}</span>}
+              {task.due_date && ((showBranch && task.branch) || meta) && <span>·</span>}
+              {task.due_date && <span style={overdue ? { color: '#dc2626', fontWeight: 700 } : undefined}>{dueLabel(task.due_date)}</span>}
             </div>
           )}
         </div>
-        {compact && task.branch && (
-          <BranchTag name={task.branch} size="sm" title={task.branch} />
+        {showBranch && task.branch && (
+          <BranchTag name={task.branch} size="bar" title={task.branch} />
         )}
       </div>
 

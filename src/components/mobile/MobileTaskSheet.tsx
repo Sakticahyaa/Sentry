@@ -24,6 +24,8 @@ export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
   const [confirmDel, setConfirmDel] = useState(false)
   const [saving, setSaving] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [due, setDue] = useState<string | null>(task.due_date ?? null)
+  const [pickingDue, setPickingDue] = useState(false)
 
   const today = ymd(new Date())
   const tomorrow = ymd(addDays(new Date(), 1))
@@ -32,7 +34,8 @@ export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
     if (!title.trim() || saving) return
     setSaving(true)
     try {
-      await onSave({ title: title.trim(), branch, assigned_date: date, notes: notes.trim() || null })
+      const changedDue = (due ?? null) !== (task.due_date ?? null)
+      await onSave({ title: title.trim(), branch, assigned_date: date, notes: notes.trim() || null, ...(changedDue ? { due_date: due } : {}) })
       onClose()
     } finally { setSaving(false) }
   }
@@ -68,6 +71,15 @@ export function MobileTaskSheet({ task, onSave, onDelete, onClose }: Props) {
           </button>
         </div>
         {picking && <MonthPicker value={date} onPick={d => { setDate(d); setPicking(false) }} />}
+
+        <div className="m-section-label">EXPECTED DONE · OPTIONAL</div>
+        <div className="m-chips">
+          <button className={`m-chip ${due === null ? 'on' : ''}`} onClick={() => { setDue(null); setPickingDue(false) }}>None</button>
+          <button className={`m-chip ${due || pickingDue ? 'on' : ''}`} onClick={() => setPickingDue(v => !v)}>
+            {due ? format(new Date(due + 'T00:00:00'), 'd MMM yyyy') : 'Pick date'}
+          </button>
+        </div>
+        {pickingDue && <MonthPicker value={due} onPick={d => { setDue(d); setPickingDue(false) }} />}
 
         <div className="m-section-label">BRANCH</div>
         <div className="m-chips">

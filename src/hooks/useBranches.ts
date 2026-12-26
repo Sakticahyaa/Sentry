@@ -22,8 +22,16 @@ export function useBranches(enabled = true) {
   }
 
   const editBranch = async (id: string, updates: Partial<Pick<BranchRecord, 'name' | 'color' | 'outline'>>) => {
-    const updated = await updateBranch(id, updates)
-    setBranches(prev => prev.map(b => b.id === id ? updated : b))
+    // Optimistic: show the change at once, roll back if the save fails
+    const before = branches.find(b => b.id === id)
+    setBranches(prev => prev.map(b => b.id === id ? { ...b, ...updates } : b))
+    try {
+      const updated = await updateBranch(id, updates)
+      setBranches(prev => prev.map(b => b.id === id ? updated : b))
+    } catch (e) {
+      if (before) setBranches(prev => prev.map(b => b.id === id ? before : b))
+      throw e
+    }
   }
 
   // Quick color lookup map

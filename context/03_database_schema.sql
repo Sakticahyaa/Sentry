@@ -74,3 +74,6 @@ CREATE POLICY "Authenticated full access"
 
 -- 2026-12-26: branch mark outline colour (null = auto darker shade of color)
 alter table branches add column if not exists outline text;
+
+-- 2026-12-26: optional expected-done date per task (past it + not done = red outline)
+alter table tasks add column if not exists due_date date;

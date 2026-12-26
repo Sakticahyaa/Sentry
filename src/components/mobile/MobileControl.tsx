@@ -140,7 +140,7 @@ export function MobileControl({ tasks, branches, onToggleDone, onOpen, onEdit }:
             return (
               <div key={b.id} className="m-branch-card">
                 <button className="m-branch-head" onClick={() => toggleOpen(b.name)}>
-                  <BranchMark color={b.color} outline={b.outline} size="md" />
+                  <BranchMark color={b.color} outline={b.outline} size="bar" />
                   <span className="m-display m-branch-name">{b.name.toUpperCase()}</span>
                   <span className="m-branch-stat">{done}/{all.length}</span>
                   <ChevronDown size={20} style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />

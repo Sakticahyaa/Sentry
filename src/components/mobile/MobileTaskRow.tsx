@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import type { Task } from '../../types/task'
 import { useBranchColor } from '../../hooks/useBranches'
 import { BranchTag } from '../ui/BranchMark'
+import { isOverdue, dueLabel } from '../../lib/due'
 
 interface Props {
   task: Task
@@ -25,6 +26,7 @@ const SWIPE_TRIGGER = 72
 
 export function MobileTaskRow({ task, showBranch = true, onToggleDone, onOpen, onSwipeRight, swipeLabel, meta, noDrag }: Props) {
   const isDone = task.status === 'Done'
+  const overdue = isOverdue(task)
   const color = useBranchColor(task.branch ?? null)
   const [dx, setDx] = useState(0)
   const start = useRef<{ x: number; y: number; locked: 'h' | 'v' | null } | null>(null)
@@ -61,7 +63,7 @@ export function MobileTaskRow({ task, showBranch = true, onToggleDone, onOpen, o
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
-      className="m-row"
+      className={`m-row ${overdue ? 'overdue' : ''}`}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
@@ -87,14 +89,17 @@ export function MobileTaskRow({ task, showBranch = true, onToggleDone, onOpen, o
         </button>
         <div className="m-row-text" onClick={() => onOpen(task)}>
           <span className={`m-row-title ${isDone ? 'done' : ''}`}>{task.title}</span>
-          {((showBranch && task.branch) || meta) && (
+          {((showBranch && task.branch) || meta || task.due_date) && (
             <span className="m-row-branch">
-              {showBranch && task.branch && <><BranchTag name={task.branch} size="xs" />{task.branch}</>}
+              {showBranch && task.branch && <span>{task.branch}</span>}
               {showBranch && task.branch && meta && <span>·</span>}
               {meta && <span className="m-row-meta">{meta}</span>}
+              {task.due_date && ((showBranch && task.branch) || meta) && <span>·</span>}
+              {task.due_date && <span className={overdue ? 'm-due late' : 'm-due'}>{dueLabel(task.due_date)}</span>}
             </span>
           )}
         </div>
+        {showBranch && task.branch && <BranchTag name={task.branch} size="bar" />}
       </div>
     </div>
   )
