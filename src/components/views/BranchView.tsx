@@ -2,6 +2,7 @@ import { format } from 'date-fns'
 import type { Task, Branch } from '../../types/task'
 import { TaskRow } from '../TaskRow'
 import { useBranchList } from '../../hooks/useBranches'
+import { BranchMark } from '../ui/BranchMark'
 
 interface BranchViewProps {
   tasks: Task[]
@@ -32,7 +33,7 @@ export function BranchView({ tasks, activeBranch, onEdit, onDelete }: BranchView
           return (
             <section key={b.id}>
               <div className="flex items-center gap-3 mb-2">
-                <span style={{ width: 14, height: 14, borderRadius: 9999, background: b.color }} />
+                <BranchMark color={b.color} outline={b.outline} size="lg" />
                 <h2 className="display flex-1" style={{ fontSize: activeBranch ? 44 : 32 }}>{b.name}</h2>
                 <span className="text-sm font-black" style={{ color: 'var(--muted)' }}>{done}/{items.length}</span>
               </div>

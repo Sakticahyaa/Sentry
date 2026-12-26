@@ -6,6 +6,7 @@ import type { Task } from '../types/task'
 import { useBranchColor } from '../hooks/useBranches'
 import { Modal } from './ui/Modal'
 import { TaskForm } from './TaskForm'
+import { BranchTag } from './ui/BranchMark'
 
 interface TaskRowProps {
   task: Task
@@ -78,14 +79,14 @@ export function TaskRow({ task, meta, draggable = true, showBranch = true, compa
           </div>
           {!compact && ((showBranch && task.branch) || meta) && (
             <div className="flex items-center gap-1.5 truncate" style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 1 }}>
-              {showBranch && task.branch && <><span style={{ width: 7, height: 7, borderRadius: 9999, background: color, flexShrink: 0 }} />{task.branch}</>}
+              {showBranch && task.branch && <><BranchTag name={task.branch} size="xs" />{task.branch}</>}
               {showBranch && task.branch && meta && <span>·</span>}
               {meta && <span>{meta}</span>}
             </div>
           )}
         </div>
         {compact && task.branch && (
-          <span title={task.branch} style={{ width: 8, height: 8, borderRadius: 9999, background: color, flexShrink: 0 }} />
+          <BranchTag name={task.branch} size="sm" title={task.branch} />
         )}
       </div>
 

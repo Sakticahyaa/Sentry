@@ -11,8 +11,8 @@ export function useBranches(enabled = true) {
     fetchBranches().then(data => { setBranches(data); setLoading(false) })
   }, [enabled])
 
-  const addBranch = async (name: string, color: string) => {
-    const created = await createBranch(name, color)
+  const addBranch = async (name: string, color: string, outline?: string | null) => {
+    const created = await createBranch(name, color, outline)
     setBranches(prev => [...prev, created])
   }
 
@@ -21,7 +21,7 @@ export function useBranches(enabled = true) {
     setBranches(prev => prev.filter(b => b.id !== id))
   }
 
-  const editBranch = async (id: string, updates: Partial<Pick<BranchRecord, 'name' | 'color'>>) => {
+  const editBranch = async (id: string, updates: Partial<Pick<BranchRecord, 'name' | 'color' | 'outline'>>) => {
     const updated = await updateBranch(id, updates)
     setBranches(prev => prev.map(b => b.id === id ? updated : b))
   }

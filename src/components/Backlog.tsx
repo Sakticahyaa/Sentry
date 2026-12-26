@@ -2,6 +2,7 @@ import type { Task } from '../types/task'
 import { TaskRow } from './TaskRow'
 import { SidePanel } from './ui/SidePanel'
 import { useBranchList } from '../hooks/useBranches'
+import { BranchTag } from './ui/BranchMark'
 
 interface BacklogProps {
   tasks: Task[]
@@ -32,7 +33,7 @@ export function Backlog({ tasks, onToggleDone, onEdit, onDelete, onClose }: Back
       ) : groups.map(g => (
         <div key={g.name ?? '__none__'} className="pt-5">
           <div className="flex items-center gap-2 px-4 pb-2">
-            {g.color && <span style={{ width: 10, height: 10, borderRadius: 9999, background: g.color }} />}
+            {g.color && <BranchTag name={g.name} size="md" />}
             <span className="display" style={{ fontSize: 20 }}>{g.name ?? 'NO BRANCH'}</span>
             <span className="section-label ml-auto">{g.items.length}</span>
           </div>

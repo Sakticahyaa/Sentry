@@ -85,10 +85,10 @@ export async function fetchBranches(): Promise<BranchRecord[]> {
   return data as BranchRecord[]
 }
 
-export async function createBranch(name: string, color: string): Promise<BranchRecord> {
+export async function createBranch(name: string, color: string, outline?: string | null): Promise<BranchRecord> {
   const { data, error } = await supabase
     .from('branches')
-    .insert([{ name, color }])
+    .insert([outline ? { name, color, outline } : { name, color }])
     .select()
     .single()
   if (error) throw error
@@ -102,7 +102,7 @@ export async function deleteBranch(id: string, name: string): Promise<void> {
   if (error) throw error
 }
 
-export async function updateBranch(id: string, updates: Partial<Pick<BranchRecord, 'name' | 'color'>>): Promise<BranchRecord> {
+export async function updateBranch(id: string, updates: Partial<Pick<BranchRecord, 'name' | 'color' | 'outline'>>): Promise<BranchRecord> {
   const { data, error } = await supabase
     .from('branches')
     .update(updates)

@@ -4,6 +4,7 @@ import type { Task, Branch } from '../../types/task'
 import { TaskRow } from '../TaskRow'
 import { InlineAdd } from '../TeuxView'
 import { useBranchList } from '../../hooks/useBranches'
+import { BranchMark } from '../ui/BranchMark'
 
 interface BoardViewProps {
   tasks: Task[]
@@ -45,7 +46,7 @@ export function BoardView({ tasks, onEdit, onDelete, onAdd }: BoardViewProps) {
         <button className={`chip ${filter === null ? 'on' : ''}`} onClick={() => setFilter(null)}>All</button>
         {branches.map(b => (
           <button key={b.id} className={`chip shrink-0 ${filter === b.name ? 'on' : ''}`} onClick={() => setFilter(b.name)}>
-            <span style={{ width: 8, height: 8, borderRadius: 9999, background: b.color }} />{b.name}
+            <BranchMark color={b.color} outline={b.outline} size="xs" />{b.name}
           </button>
         ))}
       </div>

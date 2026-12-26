@@ -4,6 +4,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { Task } from '../../types/task'
 import { useBranchColor } from '../../hooks/useBranches'
+import { BranchTag } from '../ui/BranchMark'
 
 interface Props {
   task: Task
@@ -88,7 +89,7 @@ export function MobileTaskRow({ task, showBranch = true, onToggleDone, onOpen, o
           <span className={`m-row-title ${isDone ? 'done' : ''}`}>{task.title}</span>
           {((showBranch && task.branch) || meta) && (
             <span className="m-row-branch">
-              {showBranch && task.branch && <><span className="m-dot" style={{ background: color }} />{task.branch}</>}
+              {showBranch && task.branch && <><BranchTag name={task.branch} size="xs" />{task.branch}</>}
               {showBranch && task.branch && meta && <span>·</span>}
               {meta && <span className="m-row-meta">{meta}</span>}
             </span>

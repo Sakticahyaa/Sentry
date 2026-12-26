@@ -7,6 +7,7 @@ import type { Task } from '../../types/task'
 import { TaskRow } from '../TaskRow'
 import { InlineAdd } from '../TeuxView'
 import { reorderTasks } from '../../lib/supabase'
+import { MonthPicker } from '../ui/MonthPicker'
 
 interface DailyViewProps {
   tasks: Task[]
@@ -39,6 +40,7 @@ export function DailyView({ tasks, onEdit, onDelete, onAdd, setTasks }: DailyVie
   }
 
   const d = parseISO(date)
+  const [picking, setPicking] = useState(false)
   const shift = (n: number) => setDate(format(addDays(d, n), 'yyyy-MM-dd'))
   const done = dayTasks.filter(t => t.status === 'Done').length
   const fillers = Math.max(0, 10 - dayTasks.length - (adding ? 1 : 0))
@@ -49,12 +51,18 @@ export function DailyView({ tasks, onEdit, onDelete, onAdd, setTasks }: DailyVie
       <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-16">
         <div className="flex items-end gap-2 mb-5">
           <div className="flex-1 min-w-0">
-            <label className="relative cursor-pointer block">
-              <span className="display block truncate" style={{ fontSize: 40, color: isToday(d) ? 'var(--gold)' : 'var(--dark)' }}>
-                {format(d, 'EEEE')}
-              </span>
-              <input type="date" value={date} onChange={e => e.target.value && setDate(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" />
-            </label>
+            <div className="relative">
+              <button type="button" onClick={() => setPicking(v => !v)} className="block text-left max-w-full" title="Pick a date">
+                <span className="display block truncate" style={{ fontSize: 40, color: isToday(d) ? 'var(--gold)' : 'var(--dark)' }}>
+                  {format(d, 'EEEE')}
+                </span>
+              </button>
+              {picking && (
+                <div className="cal-pop">
+                  <MonthPicker value={date} onPick={v => { setDate(v); setPicking(false) }} />
+                </div>
+              )}
+            </div>
             <div className="section-label mt-2">{format(d, 'dd MMMM yyyy')} · {done}/{dayTasks.length} done</div>
           </div>
           <button onClick={() => shift(-1)} className="btn-ghost p-2"><ChevronLeft size={18} /></button>

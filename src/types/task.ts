@@ -6,6 +6,8 @@ export interface BranchRecord {
   id: string
   name: string
   color: string
+  /** Outline colour of the branch mark; null = darker shade of color */
+  outline?: string | null
 }
 
 export interface Task {

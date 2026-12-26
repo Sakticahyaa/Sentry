@@ -12,6 +12,7 @@ import { MobileTaskRow } from './MobileTaskRow'
 import { MobileTaskSheet } from './MobileTaskSheet'
 import { MobileControl } from './MobileControl'
 import { useToday } from '../../hooks/useToday'
+import { BranchMark, outlineOf } from '../ui/BranchMark'
 
 type Tab = 'today' | 'someday' | 'menu' | 'control'
 const NO_BRANCH = '__none__'
@@ -295,7 +296,7 @@ export function MobileHall(props: Props) {
               <span className="m-display">{b.name.toUpperCase()}</span>
               <span className="m-list-meta">
                 {count(b.name) > 0 && <span className="m-count">{count(b.name)}</span>}
-                <span className="m-dot lg" style={{ background: b.color }} />
+                <BranchMark color={b.color} outline={b.outline} size="lg" />
               </span>
             </button>
           ))}
@@ -321,7 +322,7 @@ export function MobileHall(props: Props) {
       <div className="m-scroll">
         <div className="m-list-head">
           <button onClick={() => setList(null)} aria-label="Back"><ChevronLeft size={28} /></button>
-          {branch && <span className="m-dot lg" style={{ background: branch.color }} />}
+          {branch && <BranchMark color={branch.color} outline={branch.outline} size="lg" />}
           <h1 className="m-display">{(branchName ?? 'No branch').toUpperCase()}</h1>
         </div>
         <TaskList
@@ -370,7 +371,7 @@ export function MobileHall(props: Props) {
         <div className="m-group">
           <div className="m-swatches">
             {branches.map(b => (
-              <span key={b.id} className="m-swatch" style={{ background: b.color }} title={b.name}>
+              <span key={b.id} className="m-swatch" style={{ background: b.color, border: `3px solid ${outlineOf(b.color, b.outline)}` }} title={b.name}>
                 {b.name.slice(0, 1).toUpperCase()}
               </span>
             ))}

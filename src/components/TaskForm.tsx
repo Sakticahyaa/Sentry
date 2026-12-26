@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { addDays, format } from 'date-fns'
 import type { Task, TaskInsert } from '../types/task'
 import { useBranchList } from '../hooks/useBranches'
+import { BranchMark } from './ui/BranchMark'
+import { MonthPicker } from './ui/MonthPicker'
 
 interface TaskFormProps {
   initial?: Partial<Task>
@@ -23,6 +25,7 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
     status:        initial?.status        ?? 'Not Yet',
   })
   const [submitting, setSubmitting] = useState(false)
+  const [picking, setPicking] = useState(false)
 
   const set = <K extends keyof TaskInsert>(key: K, value: TaskInsert[K] | null) =>
     setForm(prev => ({ ...prev, [key]: value }))
@@ -58,19 +61,18 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
       <div>
         <label className="label">When</label>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={`chip ${d === today ? 'on' : ''}`} onClick={() => set('assigned_date', today)}>Today</button>
-          <button type="button" className={`chip ${d === tomorrow ? 'on' : ''}`} onClick={() => set('assigned_date', tomorrow)}>Tomorrow</button>
-          <button type="button" className={`chip ${d === null ? 'on' : ''}`} onClick={() => set('assigned_date', null)}>No date</button>
-          <label className={`chip relative overflow-hidden ${custom ? 'on' : ''}`}>
+          <button type="button" className={`chip ${d === today ? 'on' : ''}`} onClick={() => { set('assigned_date', today); setPicking(false) }}>Today</button>
+          <button type="button" className={`chip ${d === tomorrow ? 'on' : ''}`} onClick={() => { set('assigned_date', tomorrow); setPicking(false) }}>Tomorrow</button>
+          <button type="button" className={`chip ${d === null ? 'on' : ''}`} onClick={() => { set('assigned_date', null); setPicking(false) }}>No date</button>
+          <button type="button" className={`chip ${custom || picking ? 'on' : ''}`} onClick={() => setPicking(v => !v)}>
             {custom ? format(new Date(d + 'T00:00:00'), 'd MMM yyyy') : 'Pick date'}
-            <input
-              type="date"
-              value={d ?? ''}
-              onChange={e => set('assigned_date', e.target.value || null)}
-              className="absolute inset-0 opacity-0 cursor-pointer"
-            />
-          </label>
+          </button>
         </div>
+        {picking && (
+          <div className="mt-2 cal-flat" style={{ maxWidth: 340 }}>
+            <MonthPicker value={d ?? null} onPick={v => { set('assigned_date', v); setPicking(false) }} />
+          </div>
+        )}
       </div>
 
       <div>
@@ -84,7 +86,7 @@ export function TaskForm({ initial, onSubmit, onCancel, submitLabel = 'Save', on
               className={`chip ${form.branch === b.name ? 'on' : ''}`}
               onClick={() => set('branch', b.name)}
             >
-              <span style={{ width: 8, height: 8, borderRadius: 9999, background: b.color }} />
+              <BranchMark color={b.color} outline={b.outline} size="xs" />
               {b.name}
             </button>
           ))}

@@ -277,7 +277,7 @@
 .m-item { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 56px; padding: 0 20px; font-size: 17px; text-align: left; color: var(--m-text); }
 .m-item-grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-swatches { display: flex; flex-wrap: wrap; gap: 14px; padding: 18px 20px 6px; }
-.m-swatch { width: 52px; height: 52px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 18px; }
+.m-swatch { width: 40px; height: 64px; border-radius: 10px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 18px; }
 .m-hint { padding: 20px; font-size: 13px; line-height: 1.5; color: var(--m-muted); }
 
 .m-toggle { width: 46px; height: 26px; border-radius: 9999px; background: var(--m-check); position: relative; transition: background 0.15s ease; flex-shrink: 0; }
@@ -340,3 +340,6 @@
 .m-cal-day.out { color: #c8c8c8; }
 .m-cal-day.today { font-weight: 700; color: var(--m-gold); }
 .m-cal-day.on { background: #111; color: var(--m-gold); font-weight: 700; }
+.cal-flat .m-cal { margin: 0; }
+.cal-pop { position: absolute; z-index: 40; top: 100%; left: 0; margin-top: 6px; width: 320px; box-shadow: 0 12px 32px rgba(0,0,0,0.14); border-radius: 10px; }
+.cal-pop .m-cal { margin: 0; }

@@ -5,6 +5,7 @@ import { DndContext } from '@dnd-kit/core'
 import { SortableContext } from '@dnd-kit/sortable'
 import type { Task, BranchRecord } from '../../types/task'
 import { MobileTaskRow } from './MobileTaskRow'
+import { BranchMark } from '../ui/BranchMark'
 
 type Mode = 'board' | 'branches'
 type Col = 'backlog' | 'upcoming' | 'today' | 'done'
@@ -100,7 +101,7 @@ export function MobileControl({ tasks, branches, onToggleDone, onOpen, onEdit }:
             <button className={`m-chip ${filter === null ? 'on' : ''}`} onClick={() => setFilter(null)}>All</button>
             {branches.map(b => (
               <button key={b.id} className={`m-chip ${filter === b.name ? 'on' : ''}`} onClick={() => setFilter(b.name)}>
-                <span className="m-dot" style={{ background: b.color }} />{b.name}
+                <BranchMark color={b.color} outline={b.outline} size="xs" />{b.name}
               </button>
             ))}
           </div>
@@ -139,7 +140,7 @@ export function MobileControl({ tasks, branches, onToggleDone, onOpen, onEdit }:
             return (
               <div key={b.id} className="m-branch-card">
                 <button className="m-branch-head" onClick={() => toggleOpen(b.name)}>
-                  <span className="m-dot lg" style={{ background: b.color }} />
+                  <BranchMark color={b.color} outline={b.outline} size="md" />
                   <span className="m-display m-branch-name">{b.name.toUpperCase()}</span>
                   <span className="m-branch-stat">{done}/{all.length}</span>
                   <ChevronDown size={20} style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />

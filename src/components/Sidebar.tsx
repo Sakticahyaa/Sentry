@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { LogOut, Settings, PanelLeftClose, PanelLeftOpen, X, Plus, Columns } from 'lucide-react'
 import type { Branch, ViewType } from '../types/task'
 import { useBranchList } from '../hooks/useBranches'
+import { BranchMark } from './ui/BranchMark'
 
 interface SidebarProps {
   view: ViewType
@@ -112,7 +113,7 @@ export function Sidebar({
               className={active ? '' : 'hover:bg-white/10'}
               title={b.name}
             >
-              <span style={{ width: 9, height: 9, borderRadius: 9999, background: b.color, flexShrink: 0 }} />
+              <BranchMark color={b.color} outline={b.outline} size="sm" />
               {open && <span className="truncate text-sm font-bold">{b.name}</span>}
             </button>
           )

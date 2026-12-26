@@ -3,6 +3,7 @@ import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addM
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Task } from '../types/task'
 import { BranchesContext } from '../hooks/useBranches'
+import { BranchTag } from './ui/BranchMark'
 
 interface CalendarViewProps {
   tasks: Task[]
@@ -72,7 +73,7 @@ export function CalendarView({ tasks, onDayClick }: CalendarViewProps) {
                 {list.slice(0, 3).map(t => (
                   <div key={t.id} className="flex items-center gap-1.5 text-xs truncate"
                     style={{ color: t.status === 'Done' ? 'var(--muted)' : 'var(--dark)' }}>
-                    <span style={{ width: 6, height: 6, borderRadius: 9999, background: getColor(t.branch), flexShrink: 0 }} />
+                    <BranchTag name={t.branch} size="xs" />
                     <span className="truncate" style={{ textDecoration: t.status === 'Done' ? 'line-through' : 'none' }}>{t.title}</span>
                   </div>
                 ))}

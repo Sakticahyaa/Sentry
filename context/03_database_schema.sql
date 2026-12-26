@@ -71,3 +71,6 @@ CREATE POLICY "Authenticated full access"
 -- 3 = Medium    🟡
 -- 4 = Low       🔵
 -- 5 = Optional  ⚪
+
+-- 2026-12-26: branch mark outline colour (null = auto darker shade of color)
+alter table branches add column if not exists outline text;
